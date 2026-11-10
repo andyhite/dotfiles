@@ -126,8 +126,6 @@ packages:
   # Desktop apps. Raycast.app on the first Mac was a direct download, and a plain
   # cask install aborts with "It seems there is already an App at..." unless it
   # adopts that copy. github is GitHub Desktop.
-  - { name: raycast,   darwin: { via: cask, args: "adopt: true" } }
-  - { name: github,    darwin: { via: cask } }
   - { name: godot,     darwin: { via: cask } }
 
   # ── uv tools ──────────────────────────────────────────────────────────────
