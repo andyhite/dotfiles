@@ -147,6 +147,10 @@ setopt HIST_IGNORE_ALL_DUPS   # drop older duplicates, not just adjacent ones
 setopt HIST_IGNORE_SPACE      # leading space = don't record
 setopt HIST_REDUCE_BLANKS     # normalize whitespace before storing
 setopt HIST_VERIFY            # expand history into the buffer, don't run it blind
+# Agent-spawned shells (omp and Claude Code export AGENT/CLAUDECODE to everything they run,
+# test harnesses driving real interactive zsh included) would otherwise flood the shared
+# history with throwaway cd's and loops that SHARE_HISTORY then surfaces in every human pane.
+[[ -n $AGENT || -n $CLAUDECODE ]] && unset HISTFILE
 
 # ── Shell quality of life ────────────────────────────────────────────────────
 setopt AUTO_CD                # typing a directory name cds into it
