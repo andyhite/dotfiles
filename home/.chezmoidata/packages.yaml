@@ -39,6 +39,13 @@ packages:
   - name: acli
     all: { via: mise }
     postInstall: [{ zshCompletion: [acli, completion, zsh] }]
+  # Cloudflare CLIs. Wrangler's own banner names `cf` as the recommended default and asks
+  # for both side by side: cf for account/platform resources, wrangler for Workers dev.
+  # cf's id is pinned to npm:cf on purpose — mise's registry `cf` is Cloud Foundry's CLI
+  # (github:cloudfoundry/cli), so the plain name would install the wrong tool. Both are
+  # npm packages, so mise installs them under the node pin below; cf needs node >= 26.12.
+  - { name: cf,       all: { via: mise, id: "npm:cf" } }
+  - { name: wrangler, all: { via: mise } }
   # macOS ships bash 3.2 (Apple froze it there over the GPLv3 relicense) and
   # never updates it. Linux distros already ship bash 5 as /bin/bash, so this
   # is darwin-only — Homebrew's bin dir precedes /bin on PATH via dot_zshrc's
@@ -49,7 +56,8 @@ packages:
   # Exact versions on purpose — a machine should not silently drift to
   # whatever happened to be latest the day someone ran an install. Canonical
   # mise tool names, not asdf's: node/python/go, never nodejs/golang.
-  - { name: node,   all: { via: mise, version: "26.7.0" } }
+  # 26.15.0, not older: cf (above) declares engines node ^26.12.0 on the 26 line.
+  - { name: node,   all: { via: mise, version: "26.15.0" } }
   # python is the normal (GIL) build. A trailing `t` — 3.14.7t — would select
   # the free-threaded build instead; that's a different, opt-in variant, not a
   # patch/typo, so don't "fix" it if you see it elsewhere.
