@@ -73,7 +73,7 @@ Applied with [chezmoi](https://chezmoi.io) and [mise](https://mise.jdx.dev). See
 | `home/.chezmoitemplates/output.sh.tmpl` | not applied | shared output helpers used by the provisioning scripts |
 | `home/.chezmoi.toml.tmpl` | `~/.config/chezmoi/chezmoi.toml` | sets `sourceDir`, prompts `workName`/`workEmail`/`workGitDir` once |
 | `home/.chezmoiignore` | not applied | OS-conditional exclusions |
-| `home/.chezmoiexternal.toml` | not applied | antidote's git-repo clone and the Nerd Font archive |
+| `home/.chezmoiexternal.toml` | not applied | antidote's git-repo clone |
 | `Justfile` | not applied | every check — see [Making changes](#making-changes) |
 | `.pre-commit-config.yaml` | not applied | gitleaks plus the local `just leakguard` hook |
 | `.markdownlint.yaml` | not applied | shared markdown lint rules |
@@ -97,11 +97,11 @@ Removing a skill from the manifest prevents future installs but does not uninsta
 existing copy. Also run `mise exec -- npx --yes skills remove <skill-name> --global --yes`
 to remove the shared skill and its agent links.
 
-Tern owns the OMP executable; this repo owns only OMP configuration, plugins, and
-skills. On a machine that had the old repo-installed binary, delete `~/.local/bin/omp`
-(leave `~/.omp`).
+On macOS, Tern owns the OMP executable and this repo owns only OMP configuration, plugins,
+and skills; a Mac that had the old repo-installed binary should delete `~/.local/bin/omp`
+(leave `~/.omp`). Linux has no Tern, so `packages.yaml` installs omp from upstream there.
 
-Thirteen scripts under `home/.chezmoiscripts/` run in numbered order:
+Twelve scripts under `home/.chezmoiscripts/` run in numbered order:
 
 | Script | Platform | What it does |
 | --- | --- | --- |
@@ -109,11 +109,10 @@ Thirteen scripts under `home/.chezmoiscripts/` run in numbered order:
 | `run_onchange_before_06-homebrew.sh.tmpl` | darwin | fails with install instructions if `brew` isn't on `PATH` |
 | `run_onchange_before_10-mise.sh.tmpl` | both | installs mise itself if missing |
 | `run_onchange_after_20-brew-bundle.sh.tmpl` | darwin | `brew bundle` against every `via: brew`/`via: cask` entry |
-| `run_onchange_after_25-login-shell.sh.tmpl` | darwin | makes Homebrew's zsh the login shell (`/etc/shells` + `chsh`) |
+| `run_onchange_after_25-login-shell.sh.tmpl` | both | makes zsh the login shell (Homebrew's on macOS, apt's on Linux) |
 | `run_onchange_after_30-mise-install.sh.tmpl` | both | `mise install --yes` for every `via: mise` entry |
 | `run_onchange_after_35-uv-tools.sh.tmpl` | both | installs/upgrades every `via: uv` entry |
 | `run_once_after_40-installers.sh.tmpl` | both | installs every `via: installer` entry |
-| `run_onchange_after_45-fontcache.sh.tmpl` | linux | `fc-cache -f` on the Nerd Font directory |
 | `run_onchange_after_50-completions.sh.tmpl` | both | generates zsh completions for tools carapace doesn't cover |
 | `run_onchange_after_60-agents.sh.tmpl` | both | installs `via: omp`/`via: gh`/`via: skill` entries |
 | `run_onchange_after_80-nvchad.sh.tmpl` | both | restores the NvChad plugin lockfile if it changed |
