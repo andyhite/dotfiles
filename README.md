@@ -55,9 +55,9 @@ Run `./dot` in the checkout or `dot` via the installed `~/.local/bin/dot` link.
 | `dot doctor` | Check files, package declarations and required tools |
 | `dot apply` | Deploy files without provisioning packages |
 | `dot packages` | List resolved packages, hiding private overrides |
-| `dot install` | Install tools without reconciling unrelated files |
+| `dot install` | Install missing tools and update existing ones without reconciling files |
 | `dot capture tern` or `dot capture omp` | Bring an app's edits back into the checkout for review |
-| `dot update` | Pull fast-forward only and rerun bootstrap |
+| `dot update` | Pull fast-forward only and rerun bootstrap, including tool upgrades |
 | `dot remote HOST` | Clone or update `~/.dotfiles` on a Linux VM over SSH and bootstrap it |
 
 Commit and push before updating another machine. Remote setup pulls from GitHub, not your
@@ -109,6 +109,13 @@ rg:
 A child can override just `version`. Changing `via` drops installer-specific fields.
 `tree: false` excludes a package without uninstalling it. Unresolved requirements fail
 before provisioning. Edit the manifest, not the generated mise config.
+
+`dot install`, `dot bootstrap` and `dot update` refresh the resolved packages, including
+agent plugins, skills and GitHub CLI extensions. They don't run a system-wide upgrade.
+Mise upgrades only tools with no version or `latest`; change exact pins in the manifest.
+For `via: installer`, supply an argument list such as `update: [pi, update, self]` to use a
+native updater when installed. Without it, dot reruns the installer. `--dry-run` previews
+the operations without contacting package managers.
 
 ## FileBrowser Quantum
 

@@ -1,5 +1,4 @@
-modelRoles:
-  &modelRoles
+modelRoles: &modelRoles
   default: anthropic/claude-opus-5-5:medium
   plan: anthropic/claude-opus-5-5:high
   slow: anthropic/claude-opus-5-5:max
@@ -12,8 +11,7 @@ modelRoles:
   advisor: anthropic/claude-fable-5-1:medium
 modelPresets:
   anthropic:
-    modelRoles:
-      *modelRoles
+    modelRoles: *modelRoles
     defaultThinkingLevel: high
 modelProviderOrder:
   - anthropic
@@ -87,7 +85,7 @@ symbolPreset: nerd
 theme:
   dark: dark-github
   light: light-one
-setupVersion: 2
+setupVersion: 3
 dev:
   autoqaConsent: granted
 statusLine:
@@ -139,9 +137,19 @@ tui:
   vimModeDisplay: text
 display:
   shimmer: classic
-  showTokenUsage: true
   cacheMissMarker: true
-  showTurnTime: true
+  usage:
+    items:
+      - turn.time
+      - turn.tokens
+      - turn.cost
+      - request.stamp
+      - request.input
+      - request.output
+      - request.cache
+      - request.ttft
+      - request.rate
+      - request.delta
 task:
   showResolvedModelBadge: true
   eager: preferred
@@ -227,7 +235,7 @@ plan:
 commands:
   enableClaudeUser: true
 secrets:
-  enabled: true
+  enabled: on
 composer:
   shape: band
   tokenRate: true
@@ -235,7 +243,8 @@ disabledExtensions: []
 isolation:
   backend: auto
 codexResets:
-  autoRedeem: unset
+  autoRedeem5h: unset
+  autoRedeemWeekly: unset
 defaultThinkingLevel: high
 extendedContext: true
 tools:

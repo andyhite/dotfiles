@@ -88,13 +88,16 @@ class Steps(unittest.TestCase):
         self.assertTrue(e["PATH"].startswith("/h/.local/bin:/h/.local/share/mise/shims"))
         self.assertEqual(e["DEBIAN_FRONTEND"], "noninteractive")
 
-    def test_uv_installs_only_missing(self):
+    def test_uv_refreshes_manifest_requirements_with_extras(self):
         with tempfile.TemporaryDirectory() as t:
-            f = Fake({("uv", "tool", "list"): (0, "Huggingface_Hub v1\n- hf\n")})
+            f = Fake()
             c = make(t, f, which=lambda n: "/bin/" + n)
-            p._uv(c, {"a": {"via": "uv", "id": "huggingface-hub"}, "b": {"via": "uv", "id": "x[server]"}})
-            self.assertEqual([a for a in f.calls if a[:3] == ["uv", "tool", "install"]],
-                             [["uv", "tool", "install", "--force", "x[server]"]])
+            p._uv(c, {"hf": {"via": "uv", "id": "huggingface-hub"},
+                      "dstack": {"via": "uv", "id": "dstack[server]"}})
+            self.assertEqual(f.calls, [
+                ["uv", "tool", "install", "--upgrade", "huggingface-hub"],
+                ["uv", "tool", "install", "--upgrade", "dstack[server]"],
+            ])
 
     def test_dry_run_runs_no_commands(self):
         with tempfile.TemporaryDirectory() as t:
@@ -104,11 +107,88 @@ class Steps(unittest.TestCase):
             self.assertEqual(f.calls, [])
             self.assertFalse((Path(t) / "h" / ".config").exists())
 
-    def test_apt_skips_installed(self):
+    def test_apt_updates_then_installs_listed_ids_even_if_installed(self):
         with tempfile.TemporaryDirectory() as t:
-            f = Fake({("dpkg-query", "-W", "-f=${Status}"): (0, "install ok installed")})
-            p._apt(make(t, f), {"zsh": {"via": "apt"}})
-            self.assertEqual(len(f.calls), 1)
+            f = Fake()
+            p._apt(make(t, f), {"zsh": {"via": "apt"}, "g": {"via": "apt", "id": "git"}})
+            self.assertIn("update", f.calls[0])
+            installed = [x for c in f.calls if "install" in c for x in c]
+            self.assertTrue({"zsh", "git"} <= set(installed))
+            self.assertFalse(any("upgrade" in c or "dist-upgrade" in c for c in f.calls))
+
+    def test_bundle_upgrades_only_generated_brewfile(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake()
+            p._bundle(make(t, f, os_name="macos"), {"a": {"via": "brew"}})
+            cmd = next(c for c in f.calls if c[:3] == ["brew", "bundle", "install"])
+            self.assertIn("--upgrade", cmd)
+            self.assertNotIn("--no-upgrade", cmd)
+            self.assertIn("--file", cmd)
+            self.assertFalse(any(c[:2] == ["brew", "upgrade"] for c in f.calls))
+
+    def test_mise_upgrades_only_floating_ids(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake()
+            pk = {"node": {"via": "mise", "version": "26.1.0"}, "rg": {"via": "mise", "id": "ripgrep"},
+                  "cf": {"via": "mise", "id": "npm:cf", "version": "latest"}}
+            p._mise_install(make(t, f, which=lambda n: "/bin/" + n), pk)
+            ups = [c for c in f.calls if c[:2] == ["mise", "upgrade"]]
+            self.assertEqual(len(ups), 1)
+            self.assertIn("--yes", ups[0])
+            self.assertIn("--no-prune", ups[0])
+            self.assertEqual(sorted(a for a in ups[0][2:] if not a.startswith("--")), ["npm:cf", "ripgrep"])
+
+    def test_mise_skips_upgrade_when_all_pinned(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake()
+            p._mise_install(make(t, f, which=lambda n: "/bin/" + n), {"node": {"via": "mise", "version": "26.1.0"}})
+            self.assertFalse(any(c[:2] == ["mise", "upgrade"] for c in f.calls))
+
+    def test_uv_upgrade_failure_is_recorded(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake({("uv", "tool", "install"): (1, "")})
+            c = make(t, f, which=lambda n: "/bin/" + n)
+            p._uv(c, {"x": {"via": "uv", "id": "x[server]"}})
+            self.assertTrue(c.fails)
+
+    def test_installer_update_runs_for_installed_and_failure_recorded(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake()
+            c = make(t, f, which=lambda n: "/bin/" + n)
+            p._installers(c, {"pi": {"via": "installer", "url": "https://x", "shell": "sh", "update": ["pi", "update", "self"]}})
+            self.assertIn(["pi", "update", "self"], f.calls)
+            self.assertFalse(any(x[0] == "curl" for x in f.calls))
+            f = Fake({("pi", "update", "self"): (1, "")})
+            c = make(t, f, which=lambda n: "/bin/" + n)
+            p._installers(c, {"pi": {"via": "installer", "url": "https://x", "shell": "sh", "update": ["pi", "update", "self"]}})
+            self.assertTrue(c.fails)
+
+    def test_installer_absent_uses_installer_not_update(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake({("curl", "-fsSL", "https://x"): (0, "echo hi")})
+            p._installers(make(t, f), {"pi": {"via": "installer", "url": "https://x", "shell": "sh", "update": ["pi", "update", "self"]}})
+            self.assertIn(["sh"], f.calls)
+            self.assertNotIn(["pi", "update", "self"], f.calls)
+
+    def test_agent_updates_are_limited_to_declared_tools(self):
+        with tempfile.TemporaryDirectory() as t:
+            runner = Fake({
+                ("omp", "plugin", "list"): (0, '{"npm":[{"name":"@org/tool"}],"marketplace":[{"id":"ext@market"}]}'),
+                ("gh", "extension", "list"): (0, "gh poi\towner/gh-poi\tv1\ngh other\towner/gh-other\tv2"),
+            })
+            ctx = make(t, runner, which=lambda n: "/bin/" + n)
+            (ctx.home / ".agents/skills/example").mkdir(parents=True)
+            p._agents(ctx, {
+                "omp/tool": {"via": "omp", "id": "npm:@org/tool"},
+                "omp/ext": {"via": "omp", "id": "ext@market"},
+                "gh/gh-poi": {"via": "gh", "id": "owner/gh-poi"},
+                "skill/example": {"via": "skill", "id": "owner/repo"},
+            })
+            self.assertIn(["omp", "plugin", "upgrade", "@org/tool"], runner.calls)
+            self.assertIn(["omp", "plugin", "upgrade", "ext@market"], runner.calls)
+            self.assertIn(["gh", "extension", "upgrade", "poi"], runner.calls)
+            self.assertIn(["skills", "update", "example", "-g", "-y"], [cmd[-5:] for cmd in runner.calls])
+            self.assertFalse(any("--all" in cmd or "other" in cmd for cmd in runner.calls))
 
     def test_installer_pipes_script_not_shell_string(self):
         with tempfile.TemporaryDirectory() as t:

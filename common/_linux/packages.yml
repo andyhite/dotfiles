@@ -4,6 +4,7 @@ mise:
   via: installer
   url: https://mise.run
   shell: sh
+  update: [mise, self-update, --yes, --no-plugins]
   postInstall: [{zshCompletion: [mise, completion, zsh]}]
 
 # ── System packages via apt ───────────────────────────────────────────────
@@ -28,4 +29,4 @@ cc: {via: apt, id: build-essential}
 pkg-config: apt
 infocmp: {via: apt, id: ncurses-bin}  # terminfo for ssh'd terminals
 # Linux has no Tern, so omp comes from upstream's installer. Self-updates via `omp update`.
-omp: {via: installer, url: 'https://omp.sh/install', shell: sh}
+omp: {via: installer, url: 'https://omp.sh/install', shell: sh, update: [omp, update]}

@@ -23,9 +23,9 @@ def arguments(argv):
         'doctor': 'check configuration and provisioning prerequisites',
         'apply': 'reconcile files only',
         'capture': 'bring a changed application copy back into Git',
-        'install': 'provision packages without applying dotfiles',
-        'bootstrap': 'set up this machine',
-        'update': 'fast-forward this checkout and bootstrap',
+        'install': 'install or update tools without applying dotfiles',
+        'bootstrap': 'deploy files, sync tools and configure services',
+        'update': 'fast-forward this checkout and bootstrap with tool upgrades',
         'remote': 'bootstrap a Linux VM over SSH from origin',
     }.items():
         cmd = commands.add_parser(name, help=summary)
@@ -72,6 +72,8 @@ def describe(spec):
     for field, value in spec.items():
         if field == 'postInstall':
             details.extend('completion: ' + ' '.join(job['zshCompletion']) for job in value)
+        elif field == 'update':
+            details.append('update: ' + ' '.join(value))
         elif field != 'via':
             details.append(f'{field}: {value}')
     return '  '.join(filter(None, details))

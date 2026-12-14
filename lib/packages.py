@@ -13,9 +13,9 @@ from pathlib import Path
 import yaml
 
 VIAS = {"mise", "brew", "cask", "apt", "uv", "installer", "gh", "omp", "skill"}
-FIELDS = {"via", "id", "version", "url", "shell", "marketplace", "postInstall"}
+FIELDS = {"via", "id", "version", "url", "shell", "update", "marketplace", "postInstall"}
 # Fields that only mean something for one installer; dropped when `via` changes.
-PER_VIA = {"id", "url", "shell", "marketplace", "postInstall", "version"}
+PER_VIA = FIELDS - {"via"}
 NEEDS_ID = {"gh", "omp", "skill"}
 SHELLS = {"sh", "bash"}
 
@@ -117,8 +117,12 @@ def _check(name: str, spec: dict) -> None:
             raise ValueError(f"package {name!r}: installer url must be https")
         if spec["shell"] not in SHELLS:
             raise ValueError(f"package {name!r}: installer shell must be sh or bash")
-    elif "url" in spec or "shell" in spec:
-        raise ValueError(f"package {name!r}: url/shell only apply to installer")
+        if "update" in spec:
+            argv = spec["update"]
+            if not isinstance(argv, list) or not argv or not all(_nonempty(arg) for arg in argv):
+                raise ValueError(f"package {name!r}: update must be a nonempty command array")
+    elif any(key in spec for key in ("url", "shell", "update")):
+        raise ValueError(f"package {name!r}: url/shell/update only apply to installer")
     if via in NEEDS_ID and "id" not in spec:
         raise ValueError(f"package {name!r}: {via} needs an id")
     if "marketplace" in spec and via != "omp":

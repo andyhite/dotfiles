@@ -10,7 +10,6 @@ import getpass
 import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import tempfile
@@ -203,22 +202,17 @@ def _apt(ctx, packages):
     if not items:
         return
     if ctx.dry:
-        return ctx.say("skip", "apt", "would install any missing")
-    missing = []
-    for n, s in items:
-        rc, out = ctx.probe(["dpkg-query", "-W", "-f=${Status}", _id(n, s)])
-        if not (rc == 0 and "install ok installed" in out):
-            missing.append(_id(n, s))
-    if not missing:
-        return ctx.say("ok", "apt", "all installed")
+        return ctx.say("skip", "apt", f"would install or upgrade {len(items)} packages")
     sudo = ctx.sudo()
-    ctx.sh(sudo + ["apt-get", "update", "-y"], "apt-get update")
+    if not ctx.sh(sudo + ["apt-get", "update", "-y"], "apt-get update"):
+        return
     done = 0
     # one install per package: one absent from this release's archive must not fail the rest
-    for pkg in missing:
-        if ctx.sh(sudo + ["apt-get", "install", "-y", pkg], "apt-get install"):
+    for name, spec in items:
+        if ctx.sh(sudo + ["apt-get", "install", "-y", "--no-remove", _id(name, spec)], "apt-get install"):
             done += 1
-    ctx.say("add", "apt", f"{done}/{len(missing)} installed")
+    if done == len(items):
+        ctx.say("ok", "apt", f"{done} packages synced")
 
 
 def _homebrew(ctx):
@@ -240,10 +234,15 @@ def _run_installer(ctx, spec, label):
 
 def _mise_bootstrap(ctx, packages):
     """Install mise itself from its own manifest entry (it cannot come from its own config)."""
-    if ctx.which("mise"):
-        return ctx.say("ok", "mise", "on PATH")
     spec = packages.get("mise") or {}
     via = spec.get("via")
+    if ctx.which("mise"):
+        if via == "installer" and spec.get("update"):
+            if ctx.dry:
+                return ctx.say("skip", "mise", "would check for updates")
+            if not ctx.sh(spec["update"], "mise update"):
+                return
+        return ctx.say("ok", "mise", "on PATH")
     if via not in ("brew", "apt", "installer"):
         ctx.fails.append("mise")
         return ctx.say("fail", "mise", "not on PATH and the manifest has no way to install it")
@@ -266,7 +265,7 @@ def _bundle(ctx, packages):
     if not (brews or casks):
         return ctx.say("ok", "homebrew", "nothing to install")
     if ctx.dry:
-        return ctx.say("skip", "homebrew", f"would sync {len(brews)} formulae, {len(casks)} casks")
+        return ctx.say("skip", "homebrew", f"would install or upgrade {len(brews)} formulae, {len(casks)} casks")
     lines = [f"brew {json.dumps(_id(n, s))}" for n, s in brews]
     for n, s in casks:
         line = f"cask {json.dumps(_id(n, s))}"
@@ -278,11 +277,9 @@ def _bundle(ctx, packages):
         with os.fdopen(fd, "w") as f:
             f.write("\n".join(lines) + "\n")
         # No automatic `brew trust`: tap-qualified ids need the user to trust that tap first.
-        if ctx.probe(["brew", "bundle", "check", "--file", brewfile])[0] == 0:
-            return ctx.say("ok", "homebrew", "up to date")
         if casks and _interactive():
             ctx.say("info", "Homebrew", "some casks may prompt for your sudo password")
-        if ctx.sh(["brew", "bundle", "install", "--no-upgrade", "--file", brewfile, "--quiet"], "brew bundle"):
+        if ctx.sh(["brew", "bundle", "install", "--upgrade", "--file", brewfile, "--quiet"], "brew bundle"):
             ctx.say("add", "homebrew", "synced")
     finally:
         os.unlink(brewfile)
@@ -329,21 +326,29 @@ def _login_shell(ctx, packages):
 
 
 def _mise_install(ctx, packages):
+    tools = _by(packages, "mise")
+    if not tools:
+        return
+    floating = [_id(n, s) for n, s in tools if s.get("version", "latest") == "latest"]
     if ctx.dry:
-        return ctx.say("skip", "mise", "would run mise install")
+        return ctx.say("skip", "mise", f"would install missing tools and upgrade {len(floating)} unpinned tools")
     if not ctx.which("mise"):
         return ctx.say("warn", "mise", "not on PATH; skipping tools")
-    ids = [_id(n, s) for n, s in _by(packages, "mise")]
+    ids = [_id(n, s) for n, s in tools]
     # npm:/cargo: backends shell out to their runtime, which mise does not order for us
     rt = []
     if any(i.startswith("npm:") for i in ids):
         rt.append("node")
     if any(i.startswith("cargo:") for i in ids):
         rt.append("rust")
-    if rt:
-        ctx.sh(["mise", "install", "--yes", *rt], "mise runtimes")
-    if ctx.sh(["mise", "install", "--yes"], "mise tools"):
-        ctx.say("ok", "mise", "tools installed")
+    if rt and not ctx.sh(["mise", "install", "--yes", *rt], "mise runtimes"):
+        return
+    if not ctx.sh(["mise", "install", "--yes"], "mise tools"):
+        return
+    # Empty target lists mean *all* tools to mise. Never bump pins or prune older versions.
+    if floating and not ctx.sh(["mise", "upgrade", "--yes", "--no-prune", *floating], "mise upgrade"):
+        return
+    ctx.say("ok", "mise", f"{len(tools)} tools synced")
 
 
 def _uv(ctx, packages):
@@ -353,39 +358,34 @@ def _uv(ctx, packages):
     if not ctx.which("uv"):
         return ctx.say("warn", "uv", "not on PATH; skipping uv tools")
     if ctx.dry:
-        return ctx.say("skip", "uv tools", f"would check {len(items)}")
-    norm = lambda s: re.sub(r"[-_.]+", "-", s).lower()  # noqa: E731
-    rc, out = ctx.probe(["uv", "tool", "list"])
-    have = {norm(l.split()[0]) for l in out.splitlines() if l.strip() and l[0] not in " -"} if rc == 0 else set()
-    added = 0
-    for n, s in items:
-        spec = _id(n, s)
-        if norm(re.sub(r"\[.*", "", spec)) in have:
-            continue
-        # --force: the manifest wins over a same-named shim from another installer
-        if ctx.sh(["uv", "tool", "install", "--force", spec], "uv tool"):
-            added += 1
-    ctx.say("ok" if not added else "add", "uv tools", f"{added} installed" if added else "all installed")
+        return ctx.say("skip", "uv tools", f"would install or upgrade {len(items)} tools")
+    done = 0
+    for name, spec in items:
+        # `tool upgrade` reuses the old receipt's constraints. Re-resolve the manifest
+        # instead, including extras such as dstack[server], even on an existing install.
+        done += ctx.sh(["uv", "tool", "install", "--upgrade", _id(name, spec)], "uv tool")
+    if done == len(items):
+        ctx.say("ok", "uv tools", f"{done} synced")
 
 
 def _installers(ctx, packages):
-    items = _by(packages, "installer")
+    # mise must be ready before the other managers run; it was handled above.
+    items = [(n, s) for n, s in _by(packages, "installer") if n != "mise"]
     if not items:
         return
-    added = 0
-    for n, s in items:
-        if ctx.which(n):
-            continue
-        if ctx.dry:
-            added += 1
-            continue
-        if _run_installer(ctx, s, "installer"):
-            added += 1
+    if ctx.dry:
+        return ctx.say("skip", "installers", f"would install or update {len(items)} tools")
+    done = 0
+    for name, spec in items:
+        if ctx.which(name) and spec.get("update"):
+            done += ctx.sh(spec["update"], "tool update")
+        elif _run_installer(ctx, spec, "installer"):
+            done += 1
         else:
             ctx.fails.append("installer")
             ctx.say("fail", "installer", "failed; re-run to retry")
-    verb = "would install" if ctx.dry else "installed"
-    ctx.say("add" if added else "ok", "installers", f"{added} {verb}" if added else "all installed")
+    if done == len(items):
+        ctx.say("ok", "installers", f"{done} synced")
 
 
 def _completions(ctx, packages):
@@ -421,20 +421,29 @@ def _agents(ctx, packages):
     if not (omp or gh or skills):
         return
     if ctx.dry:
-        return ctx.say("skip", "agents", f"would check {len(omp)} omp, {len(gh)} gh, {len(skills)} skills")
+        return ctx.say("skip", "agents", f"would install or upgrade {len(omp)} omp, {len(gh)} gh, {len(skills)} skills")
     if omp:
         if ctx.which("omp"):
-            rc, listed = ctx.probe(["omp", "plugin", "list"])
-            n = 0
-            for name, s in omp:
-                key = [p for p in re.split(r"[/@:]", s["id"]) if p][-1]
-                if rc == 0 and key in listed:
-                    continue
-                if s.get("marketplace"):
-                    ctx.probe(["omp", "plugin", "marketplace", "add", s["marketplace"]])  # errors if present
-                if ctx.sh(["omp", "plugin", "install", s["id"]], "omp plugin"):
-                    n += 1
-            ctx.say("ok", "omp plugins", f"{n} installed")
+            rc, raw = ctx.probe(["omp", "plugin", "list", "--json"])
+            if rc:
+                ctx.fails.append("omp plugin list")
+                return ctx.say("fail", "omp plugin list", f"exit {rc}")
+            listed = json.loads(raw)
+            installed = {item["name"] for item in listed.get("npm", [])}
+            installed.update(item["id"] for item in listed.get("marketplace", []))
+            done = 0
+            for _, spec in omp:
+                source = spec["id"]
+                # npm installs use a source prefix, but upgrades take the installed name.
+                plugin = source.removeprefix("npm:")
+                if plugin in installed:
+                    done += ctx.sh(["omp", "plugin", "upgrade", plugin], "omp plugin upgrade")
+                else:
+                    if spec.get("marketplace"):
+                        ctx.probe(["omp", "plugin", "marketplace", "add", spec["marketplace"]])
+                    done += ctx.sh(["omp", "plugin", "install", source], "omp plugin install")
+            if done == len(omp):
+                ctx.say("ok", "omp plugins", f"{done} synced")
         else:
             ctx.say("skip", "omp plugins", "omp not on PATH")
     if gh:
@@ -444,19 +453,30 @@ def _agents(ctx, packages):
         else:
             _, listed = ctx.probe(["gh", "extension", "list"])
             have = set(listed.split())
-            n = sum(ctx.sh(["gh", "extension", "install", _id(nm, s)], "gh extension")
-                    for nm, s in gh if _id(nm, s) not in have)
-            ctx.say("ok", "gh extensions", f"{n} installed")
+            done = 0
+            for _, spec in gh:
+                repo = spec["id"]
+                if repo in have:
+                    command = repo.rsplit("/", 1)[-1].removeprefix("gh-")
+                    done += ctx.sh(["gh", "extension", "upgrade", command], "gh extension upgrade")
+                else:
+                    done += ctx.sh(["gh", "extension", "install", repo], "gh extension install")
+            if done == len(gh):
+                ctx.say("ok", "gh extensions", f"{done} synced")
     if skills:
-        n = 0
-        for name, s in skills:
+        if not ctx.which("mise"):
+            return ctx.say("warn", "skills", "mise not on PATH; skipped")
+        cli = ["mise", "exec", "--", "npx", "--yes", "skills"]
+        done = 0
+        for name, spec in skills:
             skill = name.removeprefix("skill/")
             if (ctx.home / ".agents/skills" / skill).exists():
-                continue
-            if ctx.which("mise") and ctx.sh(["mise", "exec", "--", "npx", "--yes", "skills", "add", s["id"],
-                                               "--skill", skill, "-g", "-y"], "skill"):
-                n += 1
-        ctx.say("ok", "skills", f"{n} installed")
+                args = ["update", skill]
+            else:
+                args = ["add", spec["id"], "--skill", skill]
+            done += ctx.sh([*cli, *args, "-g", "-y"], "skill")
+        if done == len(skills):
+            ctx.say("ok", "skills", f"{done} synced")
 
 
 def _antidote(ctx):
@@ -487,7 +507,7 @@ def _ctx(root, home, os_name, dry_run, runner, which):
 
 
 def install(root, home, os_name, packages, dry_run=False, *, backup=False, runner=None, which=None) -> list[str]:
-    """Run missing provisioning. Returns labels of failed steps ([] = success).
+    """Install or update declared tools. Return failed step labels ([] = success).
 
     Raises ValueError for bad input or a missing Homebrew (macOS). dry_run
     runs no commands and writes nothing.

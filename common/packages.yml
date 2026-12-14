@@ -89,19 +89,20 @@ hf: null
 mdformat: uv
 
 # ── Upstream installers ───────────────────────────────────────────────────
-# claude self-updates (`claude update`), so it is installed once and then left alone.
+# Prefer the native update command to downloading an installer on every run.
 # mise has a claude entry (aqua:anthropics/claude-code) but a mise shim would fight
 # `claude update`. On macOS the omp binary is owned by Tern; Linux has no Tern, so omp
 # gets upstream's installer there (see _linux/).
-claude: {via: installer, url: 'https://claude.ai/install.sh', shell: bash}
+claude: {via: installer, url: 'https://claude.ai/install.sh', shell: bash, update: [claude, update]}
 codex:
   via: installer
   url: https://chatgpt.com/codex/install.sh
   shell: sh
+  update: [codex, update]
   postInstall: [{zshCompletion: [codex, completion, zsh]}]
 # Self-updates via `pi update self`; the installer pins transitive deps from a lockfile,
 # which the mise npm/aqua backends don't, and a mise shim would fight `pi update`.
-pi: {via: installer, url: 'https://pi.dev/install.sh', shell: sh}
+pi: {via: installer, url: 'https://pi.dev/install.sh', shell: sh, update: [pi, update, self]}
 
 # ── gh extensions ─────────────────────────────────────────────────────────
 # Deletes local branches whose PR is merged or closed. It checks PR state rather than
