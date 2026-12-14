@@ -1,0 +1,5 @@
+model = "gpt-6-astra"
+model_reasoning_effort = "max"
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+service_tier = "default"
