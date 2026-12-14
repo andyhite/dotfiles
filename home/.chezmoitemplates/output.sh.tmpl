@@ -4,6 +4,13 @@
 # noise-suppression in exactly one place instead of duplicated across all of
 # them. Ported from this repo's old install.sh, which chezmoi replaced.
 
+# chezmoi runs these scripts with whatever PATH it was started with. On a fresh Linux box
+# that is a bash login with neither directory on it: mise itself lands in ~/.local/bin and
+# everything `mise install` provides (uv, gh, nvim, pre-commit, rg) is reachable only through
+# the shims. Without this, every `command -v` guard in the later scripts decides its tool is
+# missing, skips quietly and exits 0 — and run_onchange_ records the skip as done.
+export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ] && [ "${TERM:-dumb}" != "dumb" ]; then
   C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
   C_RED=$'\033[31m'; C_GREEN=$'\033[32m'; C_YELLOW=$'\033[33m'; C_BLUE=$'\033[34m'
