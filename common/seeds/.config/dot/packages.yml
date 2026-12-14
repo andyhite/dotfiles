@@ -1,0 +1,4 @@
+# Machine-local package overlay, seeded once and never overwritten. Private: never shared.
+# Entries use the same schema as the shared package manifest and extend or override it for
+# this machine only.
+# Example: tree: false

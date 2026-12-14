@@ -1,0 +1,118 @@
+# Packages on every OS. `name: null` means the source is set in _macos/ or _linux/.
+
+# ── mise ──────────────────────────────────────────────────────────────────
+# Registry names verified against `mise registry`. Plain names, not pinned backends: the
+# registry lists several backends per tool in preference order and mise picks the first
+# one this machine can use, which is what makes neovim (vfox, then aqua) work on both
+# platforms without a per-OS override.
+rg:
+  via: mise
+  id: ripgrep
+  postInstall: [{zshCompletion: [rg, --generate, complete-zsh]}]
+carapace:
+  via: mise
+  postInstall: [{zshCompletion: [carapace, _carapace, zsh]}]
+tree-sitter:
+  via: mise
+  postInstall: [{zshCompletion: [tree-sitter, complete, --shell, zsh]}]
+direnv: mise
+nvim: {via: mise, id: neovim}
+fd: mise
+gh: mise
+gitleaks: mise
+jq: mise
+shellcheck: mise
+shfmt: mise
+# .markdownlint.yaml is the shared rule config nvim's "markdownlint" linter reads too,
+# so `just fix-md` and nvim agree on the same rules.
+markdownlint-cli2: mise
+uv: mise
+pre-commit: mise
+just: mise
+# Resource monitor with a disk benchmark, built with Tern support. No mise registry
+# entry, but its GitHub releases carry per-OS/arch tarballs that the github backend picks.
+# Not the upstream install.sh: that one defaults to /usr/local/bin and escalates through
+# sudo mid-apply. Upgrade with `mise upgrade`, not `rmon update`, so mise's copy is the
+# one that changes.
+rmon: {via: mise, id: 'github:pgkt04/rmon'}
+acli:
+  via: mise
+  postInstall: [{zshCompletion: [acli, completion, zsh]}]
+# Cloudflare CLIs. Wrangler's own banner names `cf` as the recommended default and asks
+# for both side by side: cf for account/platform resources, wrangler for Workers dev.
+# cf's id is pinned to npm:cf on purpose: mise's registry `cf` is Cloud Foundry's CLI
+# (github:cloudfoundry/cli), so the plain name would install the wrong tool. Both are
+# npm packages, so mise installs them under the node pin in the runtimes section; cf
+# needs node >= 26.12.
+cf: {via: mise, id: 'npm:cf'}
+wrangler: mise
+
+# ── Runtimes, exact pins ──────────────────────────────────────────────────
+# Exact versions on purpose: a machine should not silently drift to whatever happened to
+# be latest the day someone ran an install. Canonical mise tool names, not asdf's:
+# node/python/go, never nodejs/golang.
+# 26.15.0, not older: cf declares engines node ^26.12.0 on the 26 line.
+node: {via: mise, version: 26.15.0}
+# python is the normal (GIL) build. A trailing `t` (3.14.7t) would select the
+# free-threaded build instead; that's a different, opt-in variant, not a patch/typo, so
+# don't "fix" it if you see it elsewhere.
+python: {via: mise, version: 3.14.7}
+go: {via: mise, version: 1.26.5}
+bun: {via: mise, version: 1.4.5}
+pnpm: {via: mise, version: 11.20.0}
+
+# ── Per-OS sources: see _macos/ and _linux/ ───────────────────────────────
+mise: null
+git: null
+git-lfs: null
+wget: null
+rsync: null
+tree: null
+curl: null
+unzip: null
+zsh: null
+ag: null
+hf: null
+
+# ── uv tools ──────────────────────────────────────────────────────────────
+# Markdown formatter/linter; no Homebrew formula and no apt package. uv itself comes
+# from mise, so this runs after mise.
+mdformat: uv
+
+# ── Upstream installers ───────────────────────────────────────────────────
+# claude self-updates (`claude update`), so it is installed once and then left alone.
+# mise has a claude entry (aqua:anthropics/claude-code) but a mise shim would fight
+# `claude update`. On macOS the omp binary is owned by Tern; Linux has no Tern, so omp
+# gets upstream's installer there (see _linux/).
+claude: {via: installer, url: 'https://claude.ai/install.sh', shell: bash}
+codex:
+  via: installer
+  url: https://chatgpt.com/codex/install.sh
+  shell: sh
+  postInstall: [{zshCompletion: [codex, completion, zsh]}]
+# Self-updates via `pi update self`; the installer pins transitive deps from a lockfile,
+# which the mise npm/aqua backends don't, and a mise shim would fight `pi update`.
+pi: {via: installer, url: 'https://pi.dev/install.sh', shell: sh}
+
+# ── gh extensions ─────────────────────────────────────────────────────────
+# Deletes local branches whose PR is merged or closed. It checks PR state rather than
+# merge-base, which is what makes it correct for squash-merged branches: `git branch
+# --merged` never reports those, because the squash commit isn't an ancestor of anything
+# local. Here specifically because per-branch worktrees mean merged-branch churn is
+# continuous rather than occasional.
+gh/gh-poi: {via: gh, id: seachicken/gh-poi}
+
+# ── omp plugins ───────────────────────────────────────────────────────────
+# Terse "lazy senior dev" mode.
+omp/ponytail: {via: omp, id: 'npm:@dietrichgebert/ponytail'}
+# Output-style plugin (ADHD-friendly responses). Ships an omp extension that injects its
+# ruleset at session start; `alwaysOn` in its omp config turns it on for every session.
+# `marketplace` is added first because the plugin id only resolves against a registered
+# marketplace.
+omp/i-have-adhd: {via: omp, id: i-have-adhd@i-have-adhd, marketplace: ayghri/i-have-adhd}
+
+# ── Cross-agent skills ────────────────────────────────────────────────────
+# Canonical copies land in ~/.agents/skills; the CLI symlinks each agent's own skills
+# directory into that tree.
+# Strunk-based rules for any prose humans read (docs, commit messages, error text).
+skill/writing-clearly-and-concisely: {via: skill, id: softaworks/agent-toolkit}

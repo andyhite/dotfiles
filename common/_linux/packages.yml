@@ -1,0 +1,29 @@
+# Linux packages. Entries set to `null` in ../packages.yml get their source here.
+# mise cannot install itself from its own config, so Linux uses upstream's installer.
+mise:
+  via: installer
+  url: https://mise.run
+  shell: sh
+  postInstall: [{zshCompletion: [mise, completion, zsh]}]
+
+# ── System packages via apt ───────────────────────────────────────────────
+git: apt
+git-lfs: apt
+wget: apt
+rsync: apt
+tree: apt
+curl: apt
+unzip: apt
+zsh: apt
+ag: {via: apt, id: silversearcher-ag}
+# Hugging Face hub CLI (`hf download`, `hf auth login`). Linux has no apt package, so
+# it comes from the PyPI package that ships the `hf` entry point. The id is spelled the
+# way `uv tool list` prints it (hyphen, not underscore).
+hf: {via: uv, id: huggingface-hub}
+
+# ── Linux-only ────────────────────────────────────────────────────────────
+cc: {via: apt, id: build-essential}
+pkg-config: apt
+infocmp: {via: apt, id: ncurses-bin}  # terminfo for ssh'd terminals
+# Linux has no Tern, so omp comes from upstream's installer. Self-updates via `omp update`.
+omp: {via: installer, url: 'https://omp.sh/install', shell: sh}

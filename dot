@@ -1,0 +1,26 @@
+#!/bin/sh
+set -eu
+
+# ~/.local/bin/dot is an absolute link into the checkout. macOS readlink has no -f.
+script=$0
+if [ -L "$script" ]; then script=$(readlink "$script"); fi
+cd "$(dirname "$script")"
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v uv >/dev/null; then
+    case " $* " in
+        *' --dry-run '*) ;;
+        ' bootstrap '*)
+            installer=$(mktemp)
+            trap 'rm -f "$installer"' EXIT
+            curl -fsSL https://astral.sh/uv/install.sh -o "$installer"
+            UV_NO_MODIFY_PATH=1 UV_UNMANAGED_INSTALL="$HOME/.local/bin" sh "$installer"
+            rm -f "$installer"
+            trap - EXIT
+            ;;
+    esac
+    if ! command -v uv >/dev/null; then
+        echo 'dot needs uv. Install uv or run ./dot bootstrap.' >&2
+        exit 1
+    fi
+fi
+exec uv run --no-progress --no-project --python '>=3.11' --with 'PyYAML==6.0.3' python -B -m lib.cli "$@"

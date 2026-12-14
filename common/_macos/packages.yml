@@ -1,0 +1,76 @@
+# macOS packages. Entries set to `null` in ../packages.yml get their source here.
+# macOS ships bash 3.2 (Apple froze it there over the GPLv3 relicense) and never
+# updates it. Linux distros already ship bash 5, so this is macOS-only. Homebrew's bin
+# dir precedes /bin on PATH, so this shadows the system copy.
+bash: brew
+# mise cannot install itself from its own config, so macOS uses Homebrew.
+mise:
+  via: brew
+  postInstall: [{zshCompletion: [mise, completion, zsh]}]
+
+# ── System packages via brew ──────────────────────────────────────────────
+# The tracked gitconfig declares the lfs filter and names gh as its credential helper,
+# so git and git-lfs are config dependencies. Neither is a mise shim: replacing the
+# system git is not worth the blast radius.
+git: brew
+git-lfs: brew
+# The tracked gitconfig registers git-xet as the `xet` LFS custom transfer agent, so a
+# clone of any xet-backed repo fails without it. Homebrew formula only; no mise registry
+# entry.
+git-xet: brew
+# Not a dependency of anything here. `-c` and `--mirror` cover the resumable and
+# recursive downloads curl makes you hand-roll.
+wget: brew
+rsync: brew
+tree: brew
+# macOS ships curl, unzip and zsh too, but frozen at whatever Apple last shipped.
+# Homebrew's stay current. zsh is also made the login shell.
+curl: brew
+unzip: brew
+zsh: brew
+ag: {via: brew, id: the_silver_searcher}
+# Hugging Face hub CLI (`hf download`, `hf auth login`); the brew formula is `hf`.
+hf: brew
+
+# ── macOS-only ────────────────────────────────────────────────────────────
+# caddy is in mise's registry so it comes from there; dnsmasq isn't, so it stays a
+# brew package. No LaunchAgent: start either by hand when needed.
+caddy: mise
+dnsmasq: brew
+fswatch: brew
+cmake: brew
+# GNU make as `gmake`; Linux gets it from build-essential.
+gmake: {via: brew, id: make}
+
+# ── macOS casks ───────────────────────────────────────────────────────────
+zed: cask
+# Zed's settings name Geist and Geist Mono; nvim needs the Nerd Font build for glyphs.
+# macOS only: the Linux box is headless and reached over ssh, so glyphs are drawn by
+# the Mac's terminal with the Mac's fonts.
+font-geist: cask
+font-geist-mono: cask
+font-geist-mono-nerd-font: cask
+# Ships a signed .pkg, so install/upgrade escalates through sudo mid-bundle.
+1password-cli: cask
+godot: cask
+
+# ── uv tools ──────────────────────────────────────────────────────────────
+# No Homebrew formula and no apt package. The `[server]` extra is required: the bare
+# package omits the server's dependencies and `dstack server` fails at startup with
+# "missing server dependencies". uv itself comes from mise, so this runs after mise.
+# macOS only: the server config only targets Mac hosts. No LaunchAgent: run
+# `dstack server -n -p 3333` by hand when it's needed.
+dstack: {via: uv, id: 'dstack[server]'}
+# Godot's gdformat/gdlint/gdparse/gdradon. The name is the PyPI package, not an
+# executable: `uv tool list` reports the package. macOS only, like the godot cask it
+# lints for.
+gdtoolkit: uv
+# Things 3 MCP server, run as an always-on HTTP server by a LaunchAgent. Installed as a
+# uv tool rather than run through `uvx` so a login with no network still starts it from
+# the local copy. macOS only: Things 3 has no Linux build.
+things-mcp: uv
+
+# ── Cross-agent skills ────────────────────────────────────────────────────
+# Apple HIG-based UI review, used for macOS/Tauri design work, which only happens on
+# the Macs.
+skill/apple-design: {via: skill, id: dickwu/apple-design-skill}

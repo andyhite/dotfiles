@@ -14,3 +14,6 @@
 # shows up as a stray untracked file after any in-app settings change.
 home/dot_omp/private_agent/*.lock
 
+# Import caches are machine-specific, not configuration.
+__pycache__/
+

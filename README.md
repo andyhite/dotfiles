@@ -8,9 +8,71 @@ Applied with [chezmoi](https://chezmoi.io) and [mise](https://mise.jdx.dev). See
 
 ## Contents
 
+- [Layered dotfiles](#layered-dotfiles)
 - [What's in here](#whats-in-here)
 - [Bootstrap a new machine](#bootstrap-a-new-machine)
 - [Making changes](#making-changes)
+
+## Layered dotfiles
+
+`./dot` is the alternative to chezmoi. Use one manager per machine. The inventory below
+describes the original `home/` tree; `dot` reads `common/` instead. Only Neovim's existing
+`linked/nvim` tree is shared. Keep the checkout in a permanent location.
+
+```sh
+./dot layers
+./dot explain git --target linux/vm
+./dot explain ~/.zshrc
+./dot diff --between macos/desktop macos/laptop
+./dot bootstrap --backup --dry-run
+```
+
+For a fresh machine, clone this repo with Git and run `./dot bootstrap` from the checkout.
+Have curl and either Homebrew (Mac) or apt with root/passwordless sudo (Linux). Bootstrap
+installs uv if missing; previews need uv already installed. uv supplies Python and PyYAML.
+Dry runs can populate uv's cache but don't deploy files or provision the machine.
+
+On a machine already using chezmoi, review the preview first. `--backup` moves conflicts
+into `~/.local/state/dot/backups/` before replacing them. Without it, conflicts stay put
+and the command returns nonzero. Review local changes, especially OMP and Tern, before
+switching. Bootstrap imports the old work checkout rule into `~/.config/dot/work.gitconfig`
+once, leaving `.gitconfig-work` and all private overrides in place.
+
+### Where changes go
+
+Start in `common/`. An underscore marks a child layer: OS, then device type, then computer
+name. Leave the underscores out of CLI targets. For example, `macos/laptop/travel` maps to
+`common/_macos/_laptop/_travel/`. Missing directories are fine.
+
+Mac detection uses the internal battery and LocalHostName. Linux defaults to `vm` and
+the system hostname. Override either at bootstrap with `--device` or `--host`;
+explicit choices persist in `~/.config/dot/profile`. `--target OS/device[/name]` inspects
+only tracked layers, never the current machine's private overrides.
+
+- `symlinks/`: mirror home paths, linked individually. Later layers win for the same path.
+  For additive shell settings use `.config/zsh/zshrc.d/NN-name.zsh` in any layer.
+- `copies/`: managed copies. `dot capture tern` or `dot capture omp` brings an edit back
+  into the repo if the source hasn't changed since deployment. Review before committing.
+  Copies containing `{{ home }}` expand it to the destination home (XML-escaped in plists).
+  Edit those in the repo instead: capture would replace the placeholder with a local path.
+- `seeds/`: credential-free examples. Missing files are created privately (0600) once.
+  Put secrets only in the home copies, never here. Native includes load `.zshrc.local`,
+  `.gitconfig.local`, OMP's `config.local.yml` and local server config.
+- `packages.yml`: a mapping at any layer, with `~/.config/dot/packages.yml` applied last.
+  `git:` declares a requirement; `git: brew` or `git: apt` resolves it. A mapping like
+  `node: {version: '26.15.0'}` inherits other fields. Changing `via` drops installer-specific
+  fields. `tree: false` excludes a package without uninstalling it. Unresolved entries fail
+  before provisioning. Keep credentials out of installer arguments.
+
+### Everyday commands
+
+`dot status` and `dot diff` report file actions without showing contents. `dot apply`
+reconciles files only. `dot packages` shows the package selection, `dot install` provisions
+it independently, and `dot doctor` checks files and prerequisites. `dot update` pulls
+fast-forward only and runs bootstrap again. `dot remote HOST` does the same over SSH in
+`~/.dotfiles` on a Linux VM, cloning from GitHub on first use. Push changes first.
+All modifying commands accept `--dry-run`. `just dot-check` exercises the new manager in
+temporary homes without installing packages.
 
 ## What's in here
 

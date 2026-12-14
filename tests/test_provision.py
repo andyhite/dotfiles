@@ -1,0 +1,147 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from lib import provision as p
+
+
+class Fake:
+    def __init__(self, responses=None):
+        self.calls, self.responses = [], responses or {}
+
+    def __call__(self, argv, env, input=None, cwd=None):
+        self.calls.append(argv)
+        return self.responses.get(tuple(argv[:3]), self.responses.get(tuple(argv[:2]), (0, "")))
+
+
+def make(tmp, runner=None, dry=False, os_name="linux", which=lambda n: None):
+    home = Path(tmp) / "home"
+    home.mkdir(exist_ok=True)
+    return p.Ctx(Path(tmp), home, os_name, dry, p._env(home, os_name, {"PATH": "/usr/bin"}), runner or Fake(), which)
+
+
+PK = {"node": {"via": "mise", "version": "26.1.0"}, "rg": {"via": "mise", "id": "ripgrep"},
+      "cf": {"via": "mise", "id": "npm:cf"}, "zsh": {"via": "apt"},
+      "mise": {"via": "installer", "url": "https://m.example", "shell": "sh"}}
+
+
+class MiseConfig(unittest.TestCase):
+    def test_fresh_write_and_idempotent(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = make(t)
+            self.assertTrue(p.sync_mise_config(c, PK))
+            f = c.home / ".config/mise/config.toml"
+            text = f.read_text()
+            self.assertIn('"ripgrep" = "latest"', text)
+            self.assertIn('"node" = "26.1.0"', text)
+            self.assertNotIn("zsh", text)
+            m = f.stat().st_mtime_ns
+            p.sync_mise_config(c, PK)
+            self.assertEqual(f.stat().st_mtime_ns, m)
+            self.assertEqual(list(f.parent.iterdir()), [f])
+
+    def test_unmanaged_untouched(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = make(t)
+            f = c.home / ".config/mise/config.toml"
+            f.parent.mkdir(parents=True)
+            f.write_text("[tools]\nfoo = 'x'\n")
+            self.assertFalse(p.sync_mise_config(c, PK))
+            self.assertEqual(f.read_text(), "[tools]\nfoo = 'x'\n")
+
+    def test_drift_backed_up_then_replaced(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = make(t)
+            p.sync_mise_config(c, PK)
+            f = c.home / ".config/mise/config.toml"
+            f.write_text(f.read_text() + 'extra = "1"\n')
+            p.sync_mise_config(c, {"rg": {"via": "mise"}})
+            backups = [x for x in f.parent.iterdir() if "dot-backup" in x.name]
+            self.assertEqual(len(backups), 1)
+            self.assertIn("extra", backups[0].read_text())
+            self.assertNotIn("extra", f.read_text())
+
+    def test_legacy_chezmoi_file_migrated_with_backup(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = make(t)
+            f = c.home / ".config/mise/config.toml"
+            f.parent.mkdir(parents=True)
+            f.write_text(p.MISE_LEGACY + " — edit that file.\n[tools]\n")
+            self.assertTrue(p.sync_mise_config(c, PK))
+            self.assertTrue(f.read_text().startswith(p.MISE_MARK))
+            self.assertEqual(len([x for x in f.parent.iterdir() if "dot-backup" in x.name]), 1)
+
+    def test_dry_run_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = make(t, dry=True)
+            p.sync_mise_config(c, PK)
+            self.assertFalse((c.home / ".config").exists())
+
+
+class Steps(unittest.TestCase):
+    def test_env_strips_uv_venv(self):
+        home = Path("/h")
+        e = p._env(home, "linux", {"PATH": "/v/bin:/usr/bin", "VIRTUAL_ENV": "/v", "PYTHONHOME": "/x"})
+        self.assertNotIn("VIRTUAL_ENV", e)
+        self.assertNotIn("/v/bin", e["PATH"].split(":"))
+        self.assertTrue(e["PATH"].startswith("/h/.local/bin:/h/.local/share/mise/shims"))
+        self.assertEqual(e["DEBIAN_FRONTEND"], "noninteractive")
+
+    def test_uv_installs_only_missing(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake({("uv", "tool", "list"): (0, "Huggingface_Hub v1\n- hf\n")})
+            c = make(t, f, which=lambda n: "/bin/" + n)
+            p._uv(c, {"a": {"via": "uv", "id": "huggingface-hub"}, "b": {"via": "uv", "id": "x[server]"}})
+            self.assertEqual([a for a in f.calls if a[:3] == ["uv", "tool", "install"]],
+                             [["uv", "tool", "install", "--force", "x[server]"]])
+
+    def test_dry_run_runs_no_commands(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake()
+            fails = p.install(t, Path(t) / "h", "linux", PK, dry_run=True, runner=f, which=lambda n: None)
+            self.assertEqual(fails, [])
+            self.assertEqual(f.calls, [])
+            self.assertFalse((Path(t) / "h" / ".config").exists())
+
+    def test_apt_skips_installed(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake({("dpkg-query", "-W", "-f=${Status}"): (0, "install ok installed")})
+            p._apt(make(t, f), {"zsh": {"via": "apt"}})
+            self.assertEqual(len(f.calls), 1)
+
+    def test_installer_pipes_script_not_shell_string(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake({("curl", "-fsSL", "https://x"): (0, "echo hi")})
+            p._installers(make(t, f), {"tool": {"via": "installer", "url": "https://x", "shell": "sh", "args": ["a b"]}})
+            self.assertIn(["sh", "-s", "--", "a b"], f.calls)
+
+    def test_bad_os_rejected(self):
+        with self.assertRaises(ValueError):
+            p.install("/r", "/h", "windows", {}, dry_run=True)
+
+    def test_unmanaged_mise_config_is_failure(self):
+        with tempfile.TemporaryDirectory() as t:
+            c = make(t)
+            f = c.home / ".config/mise/config.toml"
+            f.parent.mkdir(parents=True)
+            f.write_text("x")
+            p.sync_mise_config(c, PK)
+            self.assertEqual(c.fails, ["mise config"])
+
+    def test_finish_nvchad_skips_when_hash_recorded(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = Fake()
+            c = make(t, f, which=lambda n: "/bin/" + n)
+            (c.home / ".config/nvim").mkdir(parents=True)
+            (c.root / "linked/nvim").mkdir(parents=True)
+            lock = c.root / "linked/nvim/lazy-lock.json"
+            lock.write_text("{}")
+            h = p._file_hash(lock)
+            c.state_set("nvchad-lock.sha256", h)
+            c.state_set("nvchad-mason.sha256", h)
+            p._nvchad(c)
+            self.assertEqual(f.calls, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

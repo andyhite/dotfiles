@@ -1,0 +1,116 @@
+import io
+import plistlib
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from unittest.mock import patch
+
+from lib import files, packages
+from lib.bootstrap import seed_local
+from lib.cli import ROOT, arguments, run
+from lib.layers import detect, target_layers
+
+
+class Profiles(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name) / 'Andy & Co'
+        self.home.mkdir()
+
+    def test_each_device_and_tracked_host_applies_twice(self):
+        targets = ['macos/desktop', 'macos/laptop', 'linux/vm']
+        for system in ('macos', 'linux'):
+            for host in (ROOT / 'common' / f'_{system}').glob('_*/_*'):
+                if host.is_dir():
+                    targets.append(f'{system}/{host.parent.name[1:]}/{host.name[1:]}')
+        for target in targets:
+            with self.subTest(target=target), redirect_stdout(io.StringIO()):
+                home = self.home / target
+                home.mkdir(parents=True)
+                layers = target_layers(ROOT, target)
+                packages.resolve(layers)
+                entries = files.plan(ROOT, home, layers)
+                self.assertTrue(files.reconcile(home, entries, apply=True, dry_run=True))
+                self.assertEqual(list(home.iterdir()), [])
+                self.assertTrue(files.reconcile(home, entries, apply=True))
+                self.assertTrue((home / '.zshrc').is_symlink())
+                self.assertTrue((home / '.local/bin/dot').samefile(ROOT / 'dot'))
+                self.assertTrue((home / '.config/nvim').samefile(ROOT / 'linked/nvim'))
+                self.assertEqual((home / '.omp/agent/config.yml').stat().st_mode & 0o777, 0o600)
+                private = home / '.zshrc.local'
+                self.assertFalse(private.is_symlink())
+                self.assertEqual(private.stat().st_mode & 0o777, 0o600)
+                private.write_text('private change')
+                self.assertTrue(files.reconcile(home, entries, apply=True))
+                self.assertTrue(files.reconcile(home, entries))
+                self.assertEqual(private.read_text(), 'private change')
+                mac = target.startswith('macos/')
+                self.assertEqual((home / 'Library').exists(), mac)
+                self.assertEqual((home / '.dstack/server/config.yml').exists(), mac)
+                if mac:
+                    plist = home / 'Library/LaunchAgents/com.andyhite.things-mcp.plist'
+                    config = plistlib.loads(plist.read_bytes())
+                    self.assertIn(str(home / '.local/bin/things-mcp'), config['ProgramArguments'])
+
+    @patch('lib.layers.platform.system', return_value='Darwin')
+    def test_apple_hardware_and_saved_overrides(self, _):
+        readings = [b"AC Power\n -InternalBattery-0 100%", 'travel\n', b"AC Power\n -UPS", 'desk\n']
+        with patch('lib.layers.subprocess.check_output', side_effect=readings):
+            self.assertEqual(detect(self.home), 'macos/laptop/travel')
+            self.assertEqual(detect(self.home), 'macos/desktop/desk')
+        seed_local(self.home, 'desktop', 'my-mac', False)
+        self.assertEqual(detect(self.home), 'macos/desktop/my-mac')
+        with self.assertRaises(ValueError):
+            target_layers(ROOT, 'macos/desktop/..')
+
+    def test_import_work_identity_once(self):
+        old = self.home / '.config/chezmoi/chezmoi.toml'
+        old.parent.mkdir(parents=True)
+        old.write_text('[data]\nworkGitDir = "~/work/"\n')
+        (self.home / '.gitconfig-work').touch()
+        seed_local(self.home, None, None, False)
+        work = self.home / '.config/dot/work.gitconfig'
+        self.assertIn('[includeIf "gitdir:~/work/"]', work.read_text())
+        self.assertEqual(work.stat().st_mode & 0o777, 0o600)
+        work.write_text('edited')
+        seed_local(self.home, None, None, False)
+        self.assertEqual(work.read_text(), 'edited')
+
+    @patch('lib.layers.platform.system', return_value='Linux')
+    @patch('lib.layers.platform.node', return_value='ephemeral')
+    def test_local_package_overlay_is_private_and_not_used_for_other_targets(self, *_):
+        local = self.home / '.config/dot/packages.yml'
+        local.parent.mkdir(parents=True)
+        local.write_text('git: false\nprivate-tool: mise\n')
+        self.assertEqual(detect(self.home), 'linux/vm/ephemeral')
+        for options in ([], ['--target', 'linux/vm']):
+            output = io.StringIO()
+            with redirect_stdout(output):
+                run(arguments(['packages', *options]), ROOT, self.home)
+            self.assertNotIn('private-tool', output.getvalue())
+            self.assertEqual('\ngit apt ' in output.getvalue(), bool(options))
+        with self.assertRaises(ValueError):
+            run(arguments(['capture', '.omp/agent/models.yml']), ROOT, self.home)
+
+    def test_device_host_and_local_precedence(self):
+        root = self.home / 'checkout'
+        common = root / 'common'
+        mac = common / '_macos'
+        layers = [common, mac, mac / '_laptop', mac / '_laptop/_travel']
+        for index, layer in enumerate(layers):
+            (layer / 'symlinks').mkdir(parents=True)
+            (layer / 'symlinks/.example').write_text(str(index))
+            (layer / 'packages.yml').write_text(f'tool: {{via: mise, version: \"{index}\"}}')
+        local = self.home / '.config/dot'
+        local.mkdir(parents=True)
+        (local / 'packages.yml').write_text('tool: {version: \"private\"}')
+        self.assertEqual(packages.resolve(layers)['tool']['version'], '3')
+        self.assertEqual(packages.resolve(layers + [local])['tool']['version'], 'private')
+        self.assertEqual(files.plan(root, self.home, layers)['.example'].source.read_text(), '3')
+        output = io.StringIO()
+        with redirect_stdout(output):
+            run(arguments(['diff', '--between', 'macos/desktop', 'macos/laptop/travel']), root, self.home)
+        self.assertRegex(output.getvalue(), r'~ package\s+tool')
+        self.assertRegex(output.getvalue(), r'~ file\s+\.example')

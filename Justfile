@@ -176,6 +176,15 @@ fix-md:
 [doc("Every check fast enough to run on every commit")]
 check: data templates scripts zsh-syntax leakguard gitleaks
 
+[doc("Check dot profiles, private overrides and idempotent deployment in temporary homes")]
+dot-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    shellcheck dot
+    while IFS= read -r -d '' f; do zsh -n "$f"; done \
+      < <(find common \( -name '*.zsh' -o -name '.zshrc*' -o -name '.zshenv' \) -type f -print0)
+    uv run --no-project --python '>=3.11' --with 'PyYAML==6.0.3' python -B -m unittest discover -b -s tests
+
 # --exclude scripts,externals is mandatory: without it a smoke run would
 # execute brew bundle and sudo apt-get install against the real machine.
 # Runs apply twice into the same throwaway destination; the second run must
