@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# ssh ProxyCommand: resolve a Runpod pod's current ip:port, then connect.
+# $1 = "runpod-<q>": q is a pod id, a name (substring, case-insensitive), or
+# empty/"pod" meaning the only running pod. Ambiguous or no match: list candidates.
+set -euo pipefail
+q=${1#runpod-}
+[ "$q" = pod ] && q=
+pods=$(runpodctl pod list)
+m=$(jq -c --arg q "$q" '
+  [.[] | select(.desiredStatus=="RUNNING")
+       | select($q == "" or .id == $q or (.name | ascii_downcase | contains($q | ascii_downcase)))]' <<<"$pods")
+count=$(jq length <<<"$m")
+if [ "$count" != 1 ]; then
+  echo "runpod-ssh-proxy: '$q' matched $count running pods:" >&2
+  if [ "$count" = 0 ]; then
+    m=$(jq -c '[.[] | select(.desiredStatus=="RUNNING")]' <<<"$pods")
+  fi
+  jq -r '.[] | "  \(.id)  \(.name)"' <<<"$m" >&2
+  exit 1
+fi
+id=$(jq -r '.[0].id' <<<"$m")
+read -r ip port < <(runpodctl ssh info "$id" | jq -r '"\(.ip) \(.port)"')
+exec nc "$ip" "$port"
