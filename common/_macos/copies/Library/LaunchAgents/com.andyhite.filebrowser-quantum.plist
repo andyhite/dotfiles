@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.andyhite.filebrowser-quantum</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{ home }}/.local/share/mise/shims/filebrowser-quantum</string>
+    <string>-c</string>
+    <string>{{ home }}/.config/filebrowser-quantum/config.yaml</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{ home }}</string>
+  <key>KeepAlive</key>
+  <true/>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- The server logs the initial admin password once. Keep logs private. -->
+  <key>Umask</key>
+  <integer>63</integer>
+  <key>StandardErrorPath</key>
+  <string>{{ home }}/.config/filebrowser-quantum/service.log</string>
+  <key>StandardOutPath</key>
+  <string>{{ home }}/.config/filebrowser-quantum/service.log</string>
+</dict>
+</plist>

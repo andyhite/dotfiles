@@ -1,0 +1,16 @@
+# The service starts in your home directory. Keep its database and cache outside Public.
+http:
+  listen: "127.0.0.1"
+  port: 8380
+server:
+  cacheDir: .cache/filebrowser-quantum
+  database:
+    path: .config/filebrowser-quantum/filebrowser.sqlite
+  sources:
+    - path: Public
+      name: Public
+auth:
+  methods:
+    password:
+      enabled: true
+      signup: false

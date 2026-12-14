@@ -1,0 +1,15 @@
+[Unit]
+Description=FileBrowser Quantum
+
+[Service]
+WorkingDirectory=%h
+ExecStart=%h/.local/share/mise/shims/filebrowser-quantum -c %h/.config/filebrowser-quantum/config.yaml
+# Never write the initial admin password to a shared log.
+UMask=0077
+StandardOutput=append:%h/.config/filebrowser-quantum/service.log
+StandardError=inherit
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
