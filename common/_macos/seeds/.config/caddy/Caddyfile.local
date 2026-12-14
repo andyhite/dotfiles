@@ -1,0 +1,20 @@
+# Seeded once into ~/.config/caddy/Caddyfile.local, then never overwritten — inert until you
+# uncomment a block and fill in a real hostname and IP. Imported by the tracked Caddyfile.
+#
+# Caddy runs by hand as your user, not via `brew services`, so it starts
+# under your real login HOME every time — no fixed cert-storage path to
+# pin here.
+#
+# https://frontend.example.internal {
+# 	reverse_proxy <tailnet-ip-address>:3000
+# }
+#
+# A wildcard block with a regex matcher covers any `<name>-<port>` hostname
+# without a new site block per port:
+#
+# https://*.example.internal {
+# 	@dynport header_regexp p Host ^[a-z0-9]+-(\d+)\.example\.internal$
+# 	handle @dynport {
+# 		reverse_proxy <tailnet-ip-address>:{re.p.1}
+# 	}
+# }

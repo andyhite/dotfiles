@@ -1,0 +1,32 @@
+# Seeded once into ~/.dstack/server/config.yml, then never overwritten — everything else under
+# ~/.dstack (the sqlite db, server logs, per-run job/runner logs, a generated ssh keypair)
+# is state dstack itself writes, but this file holds real cloud-provider
+# credentials, so it is a private local seed instead of a tracked file.
+# `dstack server` only reads it on startup — restart the server after editing it directly.
+# Mode 0600.
+#
+# Ships with the main project defined but no backend configured, same
+# "must parse, but not populated" shape as the omp models.yml seed:
+# dstack's docs say the default project has to exist even with zero backends
+# (SSH fleets need none at all).
+
+projects:
+  - name: main
+    backends: []
+
+# ── RunPod ─────────────────────────────────────────────────────────────────
+# Uncomment and fill in a real key from
+# https://www.runpod.io/console/user/settings (API Keys), then delete the
+# `backends: []` project above — dstack's own config schema rejects two
+# `name: main` entries. community_cloud: false restricts provisioning to
+# RunPod's Secure Cloud only; flip to true to also allow Community Cloud
+# pods, which run on hosts RunPod doesn't operate itself.
+#
+# projects:
+#   - name: main
+#     backends:
+#       - type: runpod
+#         creds:
+#           type: api_key
+#           api_key: rpa_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+#         community_cloud: false

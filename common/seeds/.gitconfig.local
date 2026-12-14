@@ -1,0 +1,17 @@
+# Seeded once into ~/.gitconfig.local, then never overwritten. ~/.gitconfig includes it
+# last, so anything set here overrides the shared defaults. Mode 0600.
+#
+# Work identity does not go here: it lives in ~/.config/dot/work.gitconfig, included just
+# before this file, as a native block like
+#   [includeIf "gitdir:~/Code/acme/"]
+#   	path = ~/.gitconfig-acme
+# gitdir matches the repo's on-disk path, not its remote URL, so it also covers a personal
+# fork cloned under the same work tree.
+
+# ── Credentials / private registries ────────────────────────────────────────
+# Anything credential-bearing goes here, never in the tracked gitconfig:
+#   - a `[url "https://<token>@host/"] insteadOf = https://host/` rewrite for
+#     a private registry or self-hosted git server
+#   - an extra [credential "https://..."] helper for a host gh doesn't cover
+# Only the live ~/.gitconfig.local is safe for real values. This seed is tracked, so a token
+# pasted into it would be committed.

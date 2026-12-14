@@ -1,0 +1,255 @@
+modelRoles:
+  &modelRoles
+  default: anthropic/claude-opus-5-5:medium
+  plan: anthropic/claude-opus-5-5:high
+  slow: anthropic/claude-opus-5-5:max
+  task: anthropic/claude-sonnet-5-5:low
+  smol: anthropic/claude-haiku-5-5:low
+  commit: anthropic/claude-haiku-5-5:minimal
+  tiny: anthropic/claude-haiku-5-5:minimal
+  vision: anthropic/claude-sonnet-5-5:medium
+  designer: anthropic/claude-opus-5-5:high
+  advisor: anthropic/claude-fable-5-1:medium
+modelPresets:
+  anthropic:
+    modelRoles:
+      *modelRoles
+    defaultThinkingLevel: high
+modelProviderOrder:
+  - anthropic
+  - cursor
+disabledProviders:
+  - amazon-bedrock
+  - bedrock-mantle
+  - abliteration
+  - aiand
+  - aimlapi
+  - alibaba-coding-plan
+  - alibaba-token-plan
+  - baseten
+  - cerebras
+  - charm-hyper
+  - cline-pass
+  - cloudflare-ai-gateway
+  - commandcode
+  - coreweave
+  - deepinfra
+  - deepseek
+  - devin
+  - firepass
+  - fireworks
+  - github-copilot
+  - gitlab-duo
+  - gitlab-duo-agent
+  - gmi-cloud
+  - google
+  - groq
+  - helmcode
+  - kilo
+  - litellm
+  - meta
+  - minimax
+  - minimax-code
+  - minimax-code-cn
+  - mistral
+  - moonshot
+  - nanogpt
+  - novita
+  - nvidia
+  - ollama-cloud
+  - opencode-go
+  - opencode-zen
+  - qianfan
+  - qwen-portal
+  - sakana
+  - siliconflow
+  - siliconflow-cn
+  - singularityapi-dev
+  - singularityapi-tech
+  - stepfun
+  - synthetic
+  - together
+  - umans
+  - venice
+  - vercel-ai-gateway
+  - wafer-serverless
+  - xai
+  - xai-oauth
+  - xiaomi
+  - xiaomi-token-plan-ams
+  - xiaomi-token-plan-cn
+  - xiaomi-token-plan-sgp
+  - yolo-auto
+  - zai
+  - zenmux
+  - zhipu-coding-plan
+symbolPreset: nerd
+theme:
+  dark: dark-github
+  light: light-one
+setupVersion: 2
+dev:
+  autoqaConsent: granted
+statusLine:
+  preset: custom
+  showHookStatus: true
+  compactThinkingLevel: true
+  transparent: false
+  sessionAccent: true
+  leftSegments:
+    - pi
+    - vim
+    - hostname
+    - path
+    - git
+    - pr
+  rightSegments:
+    - session_name
+    - status
+    - model
+    - mode
+    - subagents
+    - cost
+    - usage
+    - context_pct
+  segmentOptions:
+    model:
+      showThinkingLevel: true
+    path:
+      abbreviate: true
+      maxLength: 60
+    git:
+      showBranch: true
+      showStaged: true
+      showUnstaged: true
+      showUntracked: true
+    time:
+      format: 24h
+      showSeconds: true
+  contextLine: embedded
+terminal:
+  showProgress: true
+tui:
+  textSizing: true
+  codexResetFireworks: false
+  tight: false
+  scrollbackRebuild: true
+  imeSafeCursor: false
+  vimMode: false
+  vimModeDisplay: text
+display:
+  shimmer: classic
+  showTokenUsage: true
+  cacheMissMarker: true
+  showTurnTime: true
+task:
+  showResolvedModelBadge: true
+  eager: preferred
+  isolation:
+    commits: generic
+    merge: patch
+    enabled: true
+personality: pragmatic
+retry:
+  modelFallback: false
+  waitForUsageReset: true
+advisor:
+  enabled: false
+interruptMode: wait
+followUpMode: one-at-a-time
+steeringMode: all
+loop:
+  mode: reset
+doubleEscapeAction: none
+error:
+  notify: "on"
+collab:
+  displayName: andyhite
+marketplace:
+  autoUpdate: auto
+startup:
+  changelogMode: summary
+  quiet: true
+features:
+  unexpectedStopDetection: mechanical
+compaction:
+  handoffSaveToDisk: true
+  thresholdPercent: 70
+  idleEnabled: true
+  methodOrder:
+    - snapcompact
+    - remote
+    - handoff
+    - shake
+    - soft
+  idleThresholdTokens: 200000
+  idleTimeoutSeconds: 120
+ttsr:
+  contextMode: discard
+  repeatMode: after-gap
+memory:
+  backend: mnemopi
+autolearn:
+  enabled: false
+edit:
+  mode: hashline
+readLineNumbers: true
+read:
+  renderMarkdown: true
+  toolResultPreview: true
+lsp:
+  formatOnWrite: false
+bash:
+  autoBackground:
+    enabled: true
+  direnv: auto
+bashInterceptor:
+  enabled: true
+astGrep:
+  enabled: true
+computer:
+  enabled: true
+debug:
+  enabled: true
+checkpoint:
+  enabled: false
+github:
+  enabled: true
+web_search:
+  enabled: true
+todo:
+  eager: preferred
+browser:
+  relay: false
+plan:
+  defaultOnStartup: false
+  autosave: true
+commands:
+  enableClaudeUser: true
+secrets:
+  enabled: true
+composer:
+  shape: band
+  tokenRate: true
+disabledExtensions: []
+isolation:
+  backend: auto
+codexResets:
+  autoRedeem: unset
+defaultThinkingLevel: high
+extendedContext: true
+tools:
+  xdevDocs: catalog
+vault:
+  enabled: true
+expandThinkingBlocks: true
+title:
+  icons: nf+emoji
+colorBlindMode: false
+proseOnlyThinking: true
+omitThinking: false
+mnemopi:
+  scoping: per-project-tagged
+  embeddingVariant: en
+generate_image:
+  enabled: true
