@@ -27,8 +27,11 @@ fi
 {{-   $spec := or (index . $.chezmoi.os) (index . "all") }}
 {{-   if $spec }}{{ if eq $spec.via "uv" }}
 {{-     $id := (index $spec "id") | default .name }}
-if uv tool list 2>/dev/null | awk '{print $1}' | grep -qx {{ .name | squote }}; then
-  run_quiet {{ .name | squote }} uv tool upgrade {{ .name | squote }} && updated {{ .name | squote }}
+{{- /* `uv tool list` and `uv tool upgrade` speak the PyPI package name, which is the id
+        minus any [extra] — not always the entry's name (hf comes from huggingface-hub). */ -}}
+{{-     $pkg := regexReplaceAll "\\[.*" $id "" }}
+if uv tool list 2>/dev/null | awk '{print $1}' | grep -qx {{ $pkg | squote }}; then
+  run_quiet {{ .name | squote }} uv tool upgrade {{ $pkg | squote }} && updated {{ .name | squote }}
 else
   run_quiet {{ .name | squote }} uv tool install --force {{ $id | squote }} && added {{ .name | squote }}
 fi

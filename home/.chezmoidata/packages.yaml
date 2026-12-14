@@ -98,9 +98,11 @@ packages:
   - { name: unzip,   darwin: { via: brew }, linux: { via: apt } }
   - { name: zsh,     darwin: { via: brew }, linux: { via: apt } }
   - { name: ag,      darwin: { via: brew, id: the_silver_searcher }, linux: { via: apt, id: silversearcher-ag } }
-  # Hugging Face hub CLI (`hf download`, `hf auth login`); the formula is `hf`,
-  # not the pip package name.
-  - { name: hf,      darwin: { via: brew } }
+  # Hugging Face hub CLI (`hf download`, `hf auth login`). The brew formula is `hf`; Linux
+  # has no apt package, so it comes from the PyPI package that ships the `hf` entry point.
+  # The id is spelled the way `uv tool list` prints it (hyphen, not underscore), because the
+  # uv script matches on that to decide install vs upgrade.
+  - { name: hf,      darwin: { via: brew }, linux: { via: uv, id: huggingface-hub } }
 
   # ── macOS-only ───────────────────────────────────────────────────────────
   # caddy is in mise's registry so it comes from there; dnsmasq isn't, so it
@@ -116,16 +118,13 @@ packages:
   # Xcode CLT covers the build toolchain.
   - { name: cc,         linux: { via: apt, id: build-essential } }
   - { name: pkg-config, linux: { via: apt } }
-  - { name: fc-cache,   linux: { via: apt, id: fontconfig } }   # Nerd Font external
   - { name: infocmp,    linux: { via: apt, id: ncurses-bin } }  # terminfo for ssh'd terminals
-  - { name: wl-copy,    linux: { via: apt, id: wl-clipboard } } # nvim `+` on Wayland
-  - { name: xclip,      linux: { via: apt } }                   # …and on X11
 
   # ── macOS casks ───────────────────────────────────────────────────────────
   - { name: zed,         darwin: { via: cask } }
   # zed/settings.json names Geist and Geist Mono; nvim needs the
-  # Nerd Font build for glyphs. Linux gets the Nerd Font from
-  # .chezmoiexternal.toml instead — there is no Linux package for it.
+  # Nerd Font build for glyphs. Darwin only: the Linux box is headless and
+  # reached over ssh, so glyphs are drawn by the Mac's terminal with the Mac's fonts.
   - { name: font-geist,                darwin: { via: cask } }
   - { name: font-geist-mono,           darwin: { via: cask } }
   - { name: font-geist-mono-nerd-font, darwin: { via: cask } }
@@ -150,8 +149,9 @@ packages:
   - { name: mdformat, all: { via: uv } }
   # Godot's gdformat/gdlint/gdparse/gdradon. Name is the PyPI package, not an
   # executable: `uv tool list` reports the package, which is what the uv
-  # script matches against to decide install vs upgrade.
-  - { name: gdtoolkit, all: { via: uv } }
+  # script matches against to decide install vs upgrade. macOS only, like the
+  # godot cask it lints for.
+  - { name: gdtoolkit, darwin: { via: uv } }
   # Things 3 MCP server, run as an always-on HTTP server by the
   # com.andyhite.things-mcp LaunchAgent. Installed as a uv tool rather than run
   # through `uvx` so a login with no network still starts it from the local copy.
@@ -161,7 +161,8 @@ packages:
   # ── Upstream installers ───────────────────────────────────────────────────
   # claude self-updates (`claude update`), so it is installed once and then left
   # alone. mise has a claude entry (aqua:anthropics/claude-code) but a mise shim
-  # would fight `claude update`. The omp binary is owned by Tern, not this repo.
+  # would fight `claude update`. On macOS the omp binary is owned by Tern, not this repo;
+  # Linux has no Tern, so omp gets upstream's installer there (entry below).
   - { name: claude, all: { via: installer, url: "https://claude.ai/install.sh", shell: bash } }
   - name: codex
     all: { via: installer, url: "https://chatgpt.com/codex/install.sh", shell: sh }
@@ -170,6 +171,8 @@ packages:
   # lockfile, which the mise npm/aqua backends don't, and a mise shim would fight
   # `pi update`.
   - { name: pi, all: { via: installer, url: "https://pi.dev/install.sh", shell: sh } }
+  # Linux only — see the note above. Self-updates via `omp update`, same as claude.
+  - { name: omp, linux: { via: installer, url: "https://omp.sh/install", shell: sh } }
 
   # ── gh extensions ─────────────────────────────────────────────────────────
   # Deletes local branches whose PR is merged or closed. It checks PR state
@@ -195,7 +198,7 @@ packages:
   # ── Cross-agent skills ────────────────────────────────────────────────────
   # Canonical copies land in ~/.agents/skills; the CLI symlinks each agent's own
   # skills directory into that tree.
-  # Apple HIG-based UI review, used for macOS/Tauri design work.
-  - { name: skill/apple-design, all: { via: skill, id: dickwu/apple-design-skill } }
+  # Apple HIG-based UI review, used for macOS/Tauri design work — which only happens on the Macs.
+  - { name: skill/apple-design, darwin: { via: skill, id: dickwu/apple-design-skill } }
   # Strunk-based rules for any prose humans read (docs, commit messages, error text).
   - { name: skill/writing-clearly-and-concisely, all: { via: skill, id: softaworks/agent-toolkit } }
