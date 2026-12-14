@@ -61,15 +61,16 @@ class MiseConfig(unittest.TestCase):
             self.assertIn("extra", backups[0].read_text())
             self.assertNotIn("extra", f.read_text())
 
-    def test_legacy_chezmoi_file_migrated_with_backup(self):
+    def test_explicit_backup_preserves_unmanaged_config(self):
         with tempfile.TemporaryDirectory() as t:
             c = make(t)
             f = c.home / ".config/mise/config.toml"
             f.parent.mkdir(parents=True)
-            f.write_text(p.MISE_LEGACY + " — edit that file.\n[tools]\n")
-            self.assertTrue(p.sync_mise_config(c, PK))
+            f.write_text("[tools]\ncustom = '1'\n")
+            self.assertTrue(p.sync_mise_config(c, PK, backup_unmanaged=True))
             self.assertTrue(f.read_text().startswith(p.MISE_MARK))
-            self.assertEqual(len([x for x in f.parent.iterdir() if "dot-backup" in x.name]), 1)
+            saved, = f.parent.glob("config.toml.dot-backup-*")
+            self.assertEqual(saved.read_text(), "[tools]\ncustom = '1'\n")
 
     def test_dry_run_writes_nothing(self):
         with tempfile.TemporaryDirectory() as t:
@@ -128,13 +129,35 @@ class Steps(unittest.TestCase):
             p.sync_mise_config(c, PK)
             self.assertEqual(c.fails, ["mise config"])
 
+    def test_launchagent_reload_waits_for_removal_and_stops_on_failure(self):
+        with tempfile.TemporaryDirectory() as t:
+            runner = Fake({("launchctl", "bootout", "--wait"): (5, "")})
+            ctx = make(t, runner, os_name="macos")
+            plist = ctx.home / "Library/LaunchAgents/com.andyhite.things-mcp.plist"
+            binary = ctx.home / ".local/bin/things-mcp"
+            for path in (plist, binary):
+                path.parent.mkdir(parents=True)
+                path.touch()
+            ctx.state_set("launchagent.sha256", "previous")
+            p._launchagent(ctx)
+            self.assertTrue(ctx.fails)
+            self.assertEqual(ctx.state_get("launchagent.sha256"), "previous")
+            self.assertFalse(any(cmd[1] == "bootstrap" for cmd in runner.calls))
+
+            runner.responses.clear()
+            ctx.fails.clear()
+            p._launchagent(ctx)
+            self.assertEqual(ctx.state_get("launchagent.sha256"), p._file_hash(plist))
+            runner.calls.clear()
+            p._launchagent(ctx)
+            self.assertEqual([cmd[1] for cmd in runner.calls], ["print"])
+
     def test_finish_nvchad_skips_when_hash_recorded(self):
         with tempfile.TemporaryDirectory() as t:
             f = Fake()
             c = make(t, f, which=lambda n: "/bin/" + n)
             (c.home / ".config/nvim").mkdir(parents=True)
-            (c.root / "linked/nvim").mkdir(parents=True)
-            lock = c.root / "linked/nvim/lazy-lock.json"
+            lock = c.home / ".config/nvim/lazy-lock.json"
             lock.write_text("{}")
             h = p._file_hash(lock)
             c.state_set("nvchad-lock.sha256", h)

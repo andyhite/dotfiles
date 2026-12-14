@@ -176,7 +176,7 @@ def run(args, root, home):
         output.error('Resolve conflicts before continuing. Use --backup to save originals before replacing.')
         return 1
     if cmd != 'apply':
-        failures = provision.install(root, home, os_name, resolved, args.dry_run)
+        failures = provision.install(root, home, os_name, resolved, args.dry_run, backup=args.backup)
         if not failures:
             failures = provision.finish(root, home, os_name, args.dry_run)
         return report(failures, args.dry_run)

@@ -37,7 +37,7 @@ class Profiles(unittest.TestCase):
                 self.assertTrue(files.reconcile(home, entries, apply=True))
                 self.assertTrue((home / '.zshrc').is_symlink())
                 self.assertTrue((home / '.local/bin/dot').samefile(ROOT / 'dot'))
-                self.assertTrue((home / '.config/nvim').samefile(ROOT / 'linked/nvim'))
+                self.assertTrue((home / '.config/nvim').samefile(entries['.config/nvim'].source))
                 self.assertEqual((home / '.omp/agent/config.yml').stat().st_mode & 0o777, 0o600)
                 private = home / '.zshrc.local'
                 self.assertFalse(private.is_symlink())
@@ -65,14 +65,14 @@ class Profiles(unittest.TestCase):
         with self.assertRaises(ValueError):
             target_layers(ROOT, 'macos/desktop/..')
 
-    def test_import_work_identity_once(self):
-        old = self.home / '.config/chezmoi/chezmoi.toml'
-        old.parent.mkdir(parents=True)
-        old.write_text('[data]\nworkGitDir = "~/work/"\n')
+    def test_preserve_conditional_git_identity_once(self):
+        config = self.home / '.gitconfig'
+        config.write_text('[includeIf "gitdir:~/Work Projects/"]\n\tpath = ~/.gitconfig-work\n'
+                          '[includeIf "gitdir:~/other/"]\n\tpath = ~/.other\n')
         (self.home / '.gitconfig-work').touch()
         seed_local(self.home, None, None, False)
         work = self.home / '.config/dot/work.gitconfig'
-        self.assertIn('[includeIf "gitdir:~/work/"]', work.read_text())
+        self.assertEqual(work.read_text(), '[includeIf "gitdir:~/Work Projects/"]\n\tpath = ~/.gitconfig-work\n')
         self.assertEqual(work.stat().st_mode & 0o777, 0o600)
         work.write_text('edited')
         seed_local(self.home, None, None, False)

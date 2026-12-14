@@ -2,7 +2,6 @@ import json
 import os
 import re
 import subprocess
-import tomllib
 
 from lib import output
 
@@ -29,18 +28,23 @@ def seed_local(home, device, host, dry_run):
         else:
             seed(profile, ''.join(f'{key}={value}\n' for key, value in choices.items()))
 
-    # Preserve the old conditional identity without moving a work path into Git.
+    # Keep Git's conditional work identity when replacing an existing global config.
+    # Ask Git for matching keys only; never copy credentials or the identity itself.
     work = local / 'work.gitconfig'
-    old = home / '.config/chezmoi/chezmoi.toml'
-    if old.is_file() and (home / '.gitconfig-work').is_file() and not work.exists():
-        with old.open('rb') as source:
-            try:
-                directory = tomllib.load(source).get('data', {}).get('workGitDir')
-            except tomllib.TOMLDecodeError:
-                raise ValueError('cannot import work identity from chezmoi.toml') from None
-        if directory:
-            pattern = json.dumps('gitdir:' + directory, ensure_ascii=False)
-            seed(work, f'[includeIf {pattern}]\n\tpath = ~/.gitconfig-work\n')
+    config = home / '.gitconfig'
+    if work.exists() or not config.is_file() or not (home / '.gitconfig-work').is_file():
+        return
+    result = subprocess.run(
+        ['git', 'config', '--file', str(config), '--no-includes', '--null', '--name-only',
+         '--get-regexp', r'^includeif\.gitdir:.*\.path$', r'^~/\.gitconfig-work$'],
+        capture_output=True, text=True,
+    )
+    if result.returncode not in (0, 1):
+        raise ValueError('cannot read Git work rules; check ~/.gitconfig before applying')
+    if result.stdout:
+        rules = (key[len('includeif.'):-len('.path')] for key in result.stdout.rstrip('\0').split('\0'))
+        seed(work, ''.join(f'[includeIf {json.dumps(rule, ensure_ascii=False)}]\n\tpath = ~/.gitconfig-work\n'
+                           for rule in rules))
 
 
 def update(root, dry_run):

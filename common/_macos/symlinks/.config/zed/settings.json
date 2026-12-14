@@ -147,11 +147,8 @@
       ]
     }
   },
-  // Ships via the font-geist cask in this repo's Brewfile.
+  // Both fonts come from casks in the macOS layer's packages.yml.
   "ui_font_family": "Geist",
-  // Ships via the font-geist-mono cask in this repo's Brewfile — install.sh's
-  // brew bundle step is what makes this font actually present on a fresh
-  // machine.
   "buffer_font_family": "Geist Mono",
   // material-icon-theme and github-dark-default are Zed extensions, not
   // built in, so both have to be force-installed or a fresh machine falls

@@ -1,10 +1,9 @@
--- Headless :MasonInstallAll, run by .chezmoiscripts/run_onchange_after_80-nvchad.
+-- Headless :MasonInstallAll, run by dot bootstrap.
 -- The interactive command installs asynchronously, so `nvim --headless
 -- +MasonInstallAll +qa` quits mid-download with nothing installed. This walks
 -- the same package list (NvChad derives it from configs/lspconfig.lua,
 -- configs/conform.lua, configs/lint.lua and chadrc's M.mason.pkgs) and blocks
--- until every install reports back. Exit 1 if any failed, so the script's
--- retry-on-next-apply policy applies to this step too.
+-- until every install reports back. Exit 1 so the next bootstrap retries failures.
 return function()
   -- All four are lazy-loaded (cmd/event gated) and never load in a headless run.
   require("lazy").load { plugins = { "mason.nvim", "nvim-lspconfig", "conform.nvim", "nvim-lint" } }

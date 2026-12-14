@@ -37,9 +37,15 @@ class T(unittest.TestCase):
 
     def test_collision_and_private_link(self):
         w(self.a / "symlinks/.config/nvim/init.lua")
+        self.assertEqual(self.plan()[".config/nvim"].source, self.a / "symlinks/.config/nvim")
+        self.assertNotIn(".config/nvim/init.lua", self.plan())
+        w(self.b / "symlinks/.config/nvim/init.lua", "linux")
+        self.assertTrue(reconcile(self.home, self.plan(), apply=True))
+        self.assertEqual((self.home / ".config/nvim/init.lua").read_text(), "linux")
+        w(self.b / "copies/.config/nvim/other.lua")
         with self.assertRaises(ValueError):
             self.plan()
-        (self.a / "symlinks/.config").rename(self.a / "symlinks/c")
+        (self.b / "copies/.config/nvim/other.lua").unlink()
         w(self.a / "seeds/.s"); w(self.b / "symlinks/.s")
         with self.assertRaises(ValueError):
             self.plan()

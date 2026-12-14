@@ -36,6 +36,10 @@ class Entry:
 def _walk(base: Path):
     for dirpath, dirs, names in os.walk(base):
         dirs[:] = [d for d in dirs if not (Path(dirpath, d).is_symlink())]
+        # Link the whole active layer's tree so plugin writes stay in the checkout.
+        if base.name == "symlinks" and Path(dirpath) == base / ".config" and "nvim" in dirs:
+            dirs.remove("nvim")
+            yield Path(dirpath, "nvim")
         for n in names:
             if n != ".DS_Store":
                 yield Path(dirpath, n)
@@ -51,7 +55,6 @@ def _key(rel: Path) -> str:
 def plan(root: Path, home: Path, layers: list[Path]) -> dict[str, Entry]:
     private = home / ".config/dot"
     out: dict[str, Entry] = {
-        ".config/nvim": Entry(root / "linked/nvim", "link"),
         ".local/bin/dot": Entry(root / "dot", "link"),
     }
     seed_keys: set[str] = set()
