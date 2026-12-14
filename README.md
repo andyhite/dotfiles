@@ -110,6 +110,36 @@ A child can override just `version`. Changing `via` drops installer-specific fie
 `tree: false` excludes a package without uninstalling it. Unresolved requirements fail
 before provisioning. Edit the manifest, not the generated mise config.
 
+## FileBrowser Quantum
+
+Bootstrap installs Quantum via mise. It starts at login under launchd on macOS or a systemd
+user service on Linux. Fresh machines serve only `~/Public` at `http://127.0.0.1:8380`.
+Point your local Tailscale or Tailmux proxy at that loopback address. Bootstrap doesn't
+publish the service, open a firewall port or change your tailnet.
+
+The private `~/.config/filebrowser-quantum/config.yaml` is created once. Existing shares,
+databases and authentication settings stay local. Paths in the seed are relative to home.
+On first start, find the generated `admin` password in the private
+`~/.config/filebrowser-quantum/service.log` and change it at login.
+
+On a VM without a systemd user session, launch manually from home:
+
+```sh
+cd ~
+~/.local/share/mise/shims/filebrowser-quantum -c ~/.config/filebrowser-quantum/config.yaml
+```
+
+## SSH and agent settings
+
+`~/.ssh/config` includes `~/.ssh/config.local` first. Put private hosts and overrides there.
+Review existing rules before using `--backup`. Keep keys, known hosts and authorization
+files outside Git. `ssh runpod-pod` requires a configured `runpodctl` and one running pod;
+`ssh runpod-<name-or-id>` selects a specific pod. A changed host key requires review.
+
+OMP shares the system-prompts and semantic-compression skills across platforms. Runpod and
+Things MCP definitions are macOS-only. Claude and Codex start with portable preferences;
+existing settings, trust decisions, credentials and app-managed hooks stay local.
+
 ## Private settings
 
 | Home path | Purpose |

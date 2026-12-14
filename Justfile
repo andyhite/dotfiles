@@ -13,9 +13,9 @@ default:
 dot-check:
     #!/usr/bin/env bash
     set -euo pipefail
-    shellcheck dot
+    shellcheck dot common/symlinks/.local/bin/runpod-ssh-proxy
     while IFS= read -r -d '' f; do zsh -n "$f"; done \
-      < <(find common \( -name '*.zsh' -o -name '.zshrc*' -o -name '.zshenv' \) -type f -print0)
+      < <(find common \( -name '*.zsh' -o -name '.zshrc*' -o -name '.zshenv' -o -name '.zprofile' \) -type f -print0)
     uv run --no-project --python '>=3.11' --with 'PyYAML==6.0.3' python -B -m unittest discover -b -s tests
 
 [doc("Reject work identifiers and ssh_connections in committed content")]
@@ -88,14 +88,22 @@ smoke:
     real .omp/agent/config.yml
     real .omp/agent/config.local.yml
     real .omp/agent/models.yml
+    real .config/filebrowser-quantum/config.yaml
+    real .ssh/config.local
+    link .ssh/config
 
     if [ "$(uname -s)" = Darwin ]; then
       link .config/zed/settings.json
+      link .zprofile
+      real .omp/agent/mcp.json
+      real Library/LaunchAgents/com.andyhite.filebrowser-quantum.plist
       real "Library/Application Support/Tern/settings.json"
       real Library/LaunchAgents/com.andyhite.things-mcp.plist
       real .dstack/server/config.yml
       real .config/caddy/Caddyfile
     else
+      real .config/systemd/user/filebrowser-quantum.service
+      absent .omp/agent/mcp.json
       absent Library
       absent .dstack
       absent .config/zed
