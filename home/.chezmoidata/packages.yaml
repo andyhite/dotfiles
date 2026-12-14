@@ -152,6 +152,11 @@ packages:
   # executable: `uv tool list` reports the package, which is what the uv
   # script matches against to decide install vs upgrade.
   - { name: gdtoolkit, all: { via: uv } }
+  # Things 3 MCP server, run as an always-on HTTP server by the
+  # com.andyhite.things-mcp LaunchAgent. Installed as a uv tool rather than run
+  # through `uvx` so a login with no network still starts it from the local copy.
+  # macOS only: Things 3 has no Linux build.
+  - { name: things-mcp, darwin: { via: uv } }
 
   # ── Upstream installers ───────────────────────────────────────────────────
   # claude self-updates (`claude update`), so it is installed once and then left
