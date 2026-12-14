@@ -24,7 +24,12 @@ jobs:
       - uses: actions/checkout@v5
 
       - uses: extractions/setup-just@v3
-      - uses: astral-sh/setup-uv@v6
+      # Cache off: setup-uv keys its cache on uv.lock/pyproject.toml, and this
+      # repo has neither, so every run would log a "cache will never get
+      # invalidated" warning to save one PyYAML wheel.
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: false
 
       # Justfile recipes assume their dependencies are already on PATH and
       # install nothing themselves. gitleaks is pinned to the same version as
@@ -56,6 +61,8 @@ jobs:
       - name: zsh syntax
         run: just zsh-syntax
 
+      # The ./dot manager's tree (common/, lib/) is invisible to every chezmoi
+      # check above — see the `dot-check` recipe in Justfile.
       - name: Layered dotfiles and migration safety
         run: just dot-check
 

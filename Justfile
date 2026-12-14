@@ -1,5 +1,5 @@
 # Single source of truth for the checks ci.yml runs. Recipes assume their
-# dependencies (chezmoi, shellcheck, jq, zsh, gitleaks) are already on PATH —
+# dependencies (chezmoi, shellcheck, jq, zsh, gitleaks, uv) are already on PATH —
 # install nothing, same as a CI runner's steps after its setup lines.
 #
 # Multi-line recipes below are `#!/usr/bin/env bash` scripts rather than
@@ -174,8 +174,13 @@ fix-md:
 # dependency here: it does real filesystem work, so it's a separate, slower
 # step rather than baked into the default gate.
 [doc("Every check fast enough to run on every commit")]
-check: data templates scripts zsh-syntax leakguard gitleaks
+check: data templates scripts zsh-syntax dot-check leakguard gitleaks
 
+# The one recipe that downloads at run time: uv fetches PyYAML (and a Python,
+# if none >=3.11 is installed) on first use, then serves both from its cache.
+# The `uv run` flags are a copy of the last line of ./dot, so the tests run
+# under the interpreter and PyYAML that deployments use — bump the two
+# together, or the tests pass against a version no machine runs.
 [doc("Check dot profiles, private overrides and idempotent deployment in temporary homes")]
 dot-check:
     #!/usr/bin/env bash

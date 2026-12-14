@@ -54,7 +54,7 @@ only tracked layers, never the current machine's private overrides.
 - `copies/`: managed copies. `dot capture tern` or `dot capture omp` brings an edit back
   into the repo if the source hasn't changed since deployment. Review before committing.
   Copies containing `{{ home }}` expand it to the destination home (XML-escaped in plists).
-  Edit those in the repo instead: capture would replace the placeholder with a local path.
+  Edit those in the repo instead: capture refuses them rather than write a local path here.
 - `seeds/`: credential-free examples. Missing files are created privately (0600) once.
   Put secrets only in the home copies, never here. Native includes load `.zshrc.local`,
   `.gitconfig.local`, OMP's `config.local.yml` and local server config.
@@ -204,6 +204,7 @@ immediately. See `AGENTS.md` for the edit loop. Commit and push, then
 | `just leakguard` | work identifiers in tracked content |
 | `just gitleaks` | token-shaped secrets in a `git archive HEAD` export |
 | `just brewfile` | prints the Brewfile the brew-bundle script would generate |
-| `just check` | `data`, `templates`, `scripts`, `zsh-syntax`, `leakguard`, `gitleaks` |
+| `just dot-check` | `./dot` lints, and its tests deploy into temporary homes |
+| `just check` | `data`, `templates`, `scripts`, `zsh-syntax`, `dot-check`, `leakguard`, `gitleaks` |
 | `just smoke` | applies the whole tree twice into a throwaway destination |
 | `just remote <host>` | applies this repo's chezmoi state on a remote host |

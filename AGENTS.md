@@ -55,12 +55,30 @@ never manages its content, only a `symlink_` entry pointing at it — when eithe
 Everything else is copied. When in doubt: if nothing but a human ever writes to it, it's
 copied; if a running program writes to it, it's linked.
 
+## The `dot` manager and `common/`
+
+`./dot` is a second manager, an alternative to chezmoi on a given machine (README, "Layered
+dotfiles"). It reads `common/` and never `home/`, and nothing checks that the two trees
+agree: a change made only under `home/` leaves every `dot`-managed machine silently behind,
+and the reverse. A change meant for every machine goes in both trees.
+
+- `common/**/symlinks/` is live-linked into `$HOME` on a `dot` machine, so an edit there
+  takes effect immediately, like `linked/`.
+- `common/**/copies/` is copied: run `./dot apply` after an edit, and `./dot capture tern`
+  or `./dot capture omp` to bring an in-app change back.
+- `common/**/packages.yml` is `dot`'s package manifest. "Adding anything installable" below
+  covers chezmoi's `packages.yaml` only; a package both managers should install needs an
+  entry in each.
+
+`just dot-check` (part of `just check`) lints `./dot` and runs `tests/` in temporary homes.
+
 ## Verify before yielding
 
 Run what CI runs — `just check` and `just smoke`. All of it works locally; nothing needs a
 VM, and nothing touches the real `$HOME`.
 
-`just check` is the fast gate (`data`, `templates`, `scripts`, `zsh-syntax`, `leakguard`).
+`just check` is the fast gate (`data`, `templates`, `scripts`, `zsh-syntax`, `dot-check`,
+`leakguard`, `gitleaks`).
 It deliberately excludes `smoke`: that recipe does real filesystem work against a throwaway
 destination, so it stays a separate, slower step rather than baked into every commit.
 
