@@ -1,7 +1,6 @@
 # dotfiles
 
-I use `dot` to keep zsh, Git, Neovim and developer tools in sync across my Mac Studio,
-MacBook Pro and Linux VMs.
+Shared configuration and developer tools for macOS and Linux, managed with `dot`.
 
 [Setup](#setup) · [Commands](#commands) · [Layout](#layout) · [Local files](#local-files)
 
