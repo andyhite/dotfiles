@@ -3,6 +3,7 @@ Library
 .config/caddy
 .config/dnsmasq
 .dstack
+.config/zed
 {{ end }}
 {{ if not (and (eq .chezmoi.os "darwin") (stat "/Applications/Tailscale.app/Contents/MacOS/Tailscale")) }}
 .local/bin/tailscale
