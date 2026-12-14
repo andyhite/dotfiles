@@ -6,7 +6,8 @@
   <string>com.andyhite.filebrowser-quantum</string>
   <key>ProgramArguments</key>
   <array>
-    <string>{{ home }}/.local/share/mise/shims/filebrowser-quantum</string>
+    <!-- Launch the app itself, not mise's shared shim, for macOS privacy attribution. -->
+    <string>{{ home }}/.local/share/mise/installs/github-gtsteffaniak-filebrowser/latest/filebrowser-quantum</string>
     <string>-c</string>
     <string>{{ home }}/.config/filebrowser-quantum/config.yaml</string>
   </array>

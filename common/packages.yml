@@ -39,7 +39,7 @@ rmon: {via: mise, id: 'github:pgkt04/rmon'}
 # backend picks the per-OS release asset.
 runpodctl: {via: mise, id: 'github:runpod/runpodctl'}
 # The Homebrew filebrowser formula is a different project. Name the raw Quantum binary
-# consistently so launchd and systemd can both invoke the same mise shim.
+# consistently so launchd can run it directly and systemd can use the shim.
 filebrowser-quantum:
   via: mise
   id: 'github:gtsteffaniak/filebrowser[bin=filebrowser-quantum]'

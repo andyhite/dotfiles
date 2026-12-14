@@ -153,6 +153,26 @@ class Steps(unittest.TestCase):
             p._launchagent(ctx, "things-mcp", binary)
             self.assertEqual([cmd[1] for cmd in runner.calls], ["print"])
 
+    def test_mac_filebrowser_reloads_when_mise_switches_versions(self):
+        with tempfile.TemporaryDirectory() as t:
+            runner = Fake()
+            ctx = make(t, runner, os_name="macos")
+            plist = ctx.home / "Library/LaunchAgents/com.andyhite.filebrowser-quantum.plist"
+            plist.parent.mkdir(parents=True)
+            plist.touch()
+            installs = ctx.home / ".local/share/mise/installs/github-gtsteffaniak-filebrowser"
+            latest = installs / "latest"
+            for version in ("1", "2"):
+                binary = installs / version / "filebrowser-quantum"
+                binary.parent.mkdir(parents=True)
+                binary.touch(mode=0o755)
+                latest.unlink(missing_ok=True)
+                latest.symlink_to(version)
+                p._filebrowser(ctx)
+                self.assertEqual(runner.calls[-1][1], "bootstrap")
+                p._filebrowser(ctx)
+                self.assertEqual(runner.calls[-1][1], "print")
+
     def test_filebrowser_only_restarts_on_unit_changes(self):
         with tempfile.TemporaryDirectory() as t:
             runner = Fake()
@@ -162,6 +182,7 @@ class Steps(unittest.TestCase):
             for path in (unit, binary):
                 path.parent.mkdir(parents=True)
                 path.touch()
+            binary.chmod(0o755)
             for contents, action in [("first", "restart"), ("first", "start"), ("second", "restart")]:
                 unit.write_text(contents)
                 p._filebrowser(ctx)

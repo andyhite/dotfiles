@@ -547,6 +547,9 @@ def _launchagent(ctx, name, binary):
         return ctx.say("skip", label, "would check and (re)load")
     domain = f"gui/{os.getuid()}"
     h = _file_hash(plist)
+    # A mise upgrade can retarget latest without changing the plist.
+    if name == "filebrowser-quantum":
+        h = _sha(f"{h}:{binary.resolve()}")
     service = f"{domain}/{label}"
     if ctx.probe(["launchctl", "print", service])[0] == 0:
         if ctx.state_get(stamp) == h:
@@ -561,13 +564,15 @@ def _launchagent(ctx, name, binary):
 
 def _filebrowser(ctx):
     name = "filebrowser-quantum"
-    binary = ctx.home / ".local/share/mise/shims" / name
+    mise = ctx.home / ".local/share/mise"
+    binary = (mise / "installs/github-gtsteffaniak-filebrowser/latest" / name
+              if ctx.os_name == "macos" else mise / "shims" / name)
     if ctx.dry:
         manager = "launchd" if ctx.os_name == "macos" else "systemd --user"
         return ctx.say("skip", name, f"would check {manager} service")
-    if not binary.is_file():
+    if not binary.is_file() or not os.access(binary, os.X_OK):
         ctx.fails.append(name)
-        return ctx.say("fail", name, "mise shim missing; run mise reshim")
+        return ctx.say("fail", name, f"missing executable: {binary}")
     # Don't follow a pre-existing link to a wider share on a fresh VM.
     public = ctx.home / "Public"
     if public.is_symlink():

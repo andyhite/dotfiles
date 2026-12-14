@@ -67,6 +67,8 @@ class Profiles(unittest.TestCase):
                     self.assertEqual(set(json.loads(mcp.read_text())['mcpServers']), {'things', 'runpod'})
                     fb_agent = home / 'Library/LaunchAgents/com.andyhite.filebrowser-quantum.plist'
                     agent = plistlib.loads(fb_agent.read_bytes())
+                    executable = home / '.local/share/mise/installs/github-gtsteffaniak-filebrowser/latest/filebrowser-quantum'
+                    self.assertEqual(agent['ProgramArguments'][0], str(executable))
                     self.assertEqual(agent['ProgramArguments'][-1], str(fb))
                     self.assertEqual(agent['WorkingDirectory'], str(home))
                     plist = home / 'Library/LaunchAgents/com.andyhite.things-mcp.plist'

@@ -117,6 +117,9 @@ user service on Linux. Fresh machines serve only `~/Public` at `http://127.0.0.1
 Point your local Tailscale or Tailmux proxy at that loopback address. Bootstrap doesn't
 publish the service, open a firewall port or change your tailnet.
 
+On macOS, launchd runs the FileBrowser executable in mise's `latest` install directory,
+not the shared mise shim. Run `dot bootstrap` after upgrading to reload the service.
+
 The private `~/.config/filebrowser-quantum/config.yaml` is created once. Existing shares,
 databases and authentication settings stay local. Paths in the seed are relative to home.
 On first start, find the generated `admin` password in the private
