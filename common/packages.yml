@@ -35,6 +35,15 @@ just: mise
 # sudo mid-apply. Upgrade with `mise upgrade`, not `rmon update`, so mise's copy is the
 # one that changes.
 rmon: {via: mise, id: 'github:pgkt04/rmon'}
+# Runpod CLI, used by ~/.local/bin/runpod-ssh-proxy. No mise registry entry; the github
+# backend picks the per-OS release asset.
+runpodctl: {via: mise, id: 'github:runpod/runpodctl'}
+# The Homebrew filebrowser formula is a different project. Name the raw Quantum binary
+# consistently so launchd and systemd can both invoke the same mise shim.
+filebrowser-quantum:
+  via: mise
+  id: 'github:gtsteffaniak/filebrowser[bin=filebrowser-quantum]'
+  version: 2.1.0-stable
 acli:
   via: mise
   postInstall: [{zshCompletion: [acli, completion, zsh]}]

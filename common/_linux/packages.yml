@@ -15,6 +15,8 @@ tree: apt
 curl: apt
 unzip: apt
 zsh: apt
+# nc, used by ~/.local/bin/runpod-ssh-proxy (macOS ships one).
+nc: {via: apt, id: netcat-openbsd}
 ag: {via: apt, id: silversearcher-ag}
 # Hugging Face hub CLI (`hf download`, `hf auth login`). Linux has no apt package, so
 # it comes from the PyPI package that ships the `hf` entry point. The id is spelled the
