@@ -8,8 +8,8 @@ cd "$(dirname "$script")"
 export PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null; then
     case " $* " in
-        *' --dry-run '*) ;;
-        ' bootstrap '*)
+        *' --dry-run '*|*' --help '*|*' -h '*) ;;
+        ' sync '*)
             installer=$(mktemp)
             trap 'rm -f "$installer"' EXIT
             curl -fsSL https://astral.sh/uv/install.sh -o "$installer"
@@ -19,7 +19,7 @@ if ! command -v uv >/dev/null; then
             ;;
     esac
     if ! command -v uv >/dev/null; then
-        echo 'dot needs uv. Install uv or run ./dot bootstrap.' >&2
+        echo 'dot needs uv. Install uv or run ./dot sync.' >&2
         exit 1
     fi
 fi

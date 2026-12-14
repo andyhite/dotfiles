@@ -3,7 +3,7 @@ import json
 import plistlib
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -11,7 +11,7 @@ import yaml
 
 from lib import files, packages
 from lib.bootstrap import seed_local
-from lib.cli import ROOT, arguments, run
+from lib.cli import ROOT, arguments, main, run
 from lib.layers import detect, target_layers
 
 
@@ -21,6 +21,50 @@ class Profiles(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.home = Path(temp.name) / 'Andy & Co'
         self.home.mkdir()
+
+    def test_sync_scopes_isolate_conflicts(self):
+        local = self.home / '.config/dot/packages.yml'
+        local.parent.mkdir(parents=True)
+        local.write_text('unresolved: null\n')
+        with redirect_stdout(io.StringIO()), patch('lib.provision._real_run', side_effect=AssertionError):
+            self.assertEqual(run(arguments(['sync', '--files']), ROOT, self.home), 0)
+            self.assertTrue((self.home / '.zshrc').is_symlink())
+            local.write_text('{}')
+            config = self.home / '.omp/agent/config.yml'
+            config.write_text('local changes')
+            with patch('lib.cli.provision.install', return_value=[]) as install, \
+                    patch('lib.cli.provision.finish', return_value=[]) as finish:
+                self.assertEqual(run(arguments(['sync', '--tools']), ROOT, self.home), 0)
+                self.assertEqual(config.read_text(), 'local changes')
+                install.assert_called_once()
+                finish.assert_not_called()
+                self.assertEqual(run(arguments(['sync', '--backup']), ROOT, self.home), 0)
+                finish.assert_called_once()
+            saved, = (self.home / '.local/state/dot/backups').glob('*/.omp/agent/config.yml')
+            self.assertEqual(saved.read_text(), 'local changes')
+
+    def test_pull_restarts_once_with_original_scope(self):
+        with patch('sys.argv', ['dot', 'sync', '--files', '--pull', '--backup', '--host', 'travel']), \
+                patch('lib.bootstrap.subprocess.run') as git, \
+                patch('lib.bootstrap.os.execv', side_effect=SystemExit) as restart:
+            with self.assertRaises(SystemExit):
+                main()
+            git.assert_called_once_with(['git', 'pull', '--ff-only'], cwd=ROOT, check=True)
+            restart.assert_called_once_with(ROOT / 'dot', ['dot', 'sync', '--files', '--backup', '--host', 'travel'])
+
+    def test_pull_preview_does_not_pull_or_deploy(self):
+        with patch('sys.argv', ['dot', 'sync', '--pull', '--dry-run']), \
+                patch('lib.cli.Path.home', return_value=self.home), \
+                patch('lib.cli.detect', return_value='linux/vm'), \
+                patch('lib.bootstrap.subprocess.run') as git:
+            self.assertEqual(main(), 0)
+            git.assert_not_called()
+            self.assertEqual(list(self.home.iterdir()), [])
+
+    def test_sync_rejects_ambiguous_scope(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+            arguments(['sync', '--files', '--tools'])
+        self.assertEqual(error.exception.code, 2)
 
     def test_each_device_and_tracked_host_applies_twice(self):
         targets = ['macos/desktop', 'macos/laptop', 'linux/vm']

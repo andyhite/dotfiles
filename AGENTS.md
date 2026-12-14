@@ -7,7 +7,7 @@ MUST be interpreted as aliases for `MUST NOT` and `SHOULD NOT` respectively.
 
 <critical>
 - `./dot` manages the machine from `common/`. Symlink sources can be live immediately.
-- NEVER apply, install, capture, bootstrap or update a real machine without user approval.
+- NEVER sync or capture on a real machine without user approval.
   Use `--dry-run` for previews. Remote setup pulls pushed changes, not the working tree.
 - NEVER commit secrets, work identifiers, private hostnames or SSH connection settings.
 - MUST run `just check` and `just smoke` before yielding a change.
@@ -52,7 +52,7 @@ as a substitute. Keep `./dot` and the test runner's Python and PyYAML requiremen
 
 Comment non-obvious settings with the failure they prevent. Wrap prose at 95 columns.
 Use `git --no-pager` or `GIT_PAGER=cat` for noninteractive Git commands to avoid blocking
-on a pager. Bootstrap installs pre-commit hooks. Fix findings; NEVER use `--no-verify`.
+on a pager. `dot sync` installs pre-commit hooks. Fix findings; NEVER use `--no-verify`.
 
 Conventional Commits: lowercase imperative, no trailing period, under 100 characters.
 Use `type(scope): description`; omit scope for repo-wide changes. Types: `feat`, `fix`,

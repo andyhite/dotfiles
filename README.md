@@ -13,13 +13,13 @@ point into it.
 ```sh
 git clone https://github.com/andyhite/dotfiles.git ~/.dotfiles
 cd ~/.dotfiles
-./dot bootstrap
+./dot sync
 ```
 
-Bootstrap installs uv if missing. The launcher uses uv to run Python 3.11+ with PyYAML.
+`dot sync` installs uv if missing. The launcher uses uv to run Python 3.11+ with PyYAML.
 It deploys the files, installs tools, configures zsh, and runs the editor, service and
 pre-commit setup. On macOS, Tern provides the OMP executable. Linux installs it directly.
-Sign in to GitHub separately, then rerun `./dot install` for extensions that need `gh` auth.
+Sign in to GitHub separately, then rerun `./dot sync --tools` for extensions needing `gh` auth.
 
 ### Existing machine
 
@@ -28,10 +28,10 @@ change the machine support `--dry-run`. Previews can populate uv's cache.
 
 ```sh
 ./dot layers
-./dot bootstrap --backup --dry-run
+./dot sync --backup --dry-run
 ```
 
-Review conflicts before running `./dot bootstrap --backup`. Without `--backup`, conflicting
+Review conflicts before running `./dot sync --backup`. Without `--backup`, conflicting
 files stay put and the command exits nonzero; other files can still be deployed. With it,
 originals move to `~/.local/state/dot/backups/` before replacement. An unmanaged regular
 mise config is backed up alongside `~/.config/mise/config.toml` before takeover. Check the
@@ -48,17 +48,21 @@ Run `./dot` in the checkout or `dot` via the installed `~/.local/bin/dot` link.
 
 | Command | Use it to |
 | --- | --- |
+| `dot sync` | Deploy files, install and update tools, and configure services from this checkout |
+| `dot sync --pull` | Fast-forward the checkout first, then sync |
+| `dot sync --files` | Deploy configuration files only, without provisioning or restarting services |
+| `dot sync --tools` | Install and update tools without reconciling unrelated files or services |
 | `dot status` or `dot diff` | See pending file actions and conflicts without printing contents |
 | `dot explain ~/.zshrc` | Find a file's source and deployment method |
 | `dot explain git --target linux/vm` | Trace how a package gets its installer |
 | `dot diff --between macos/desktop macos/laptop` | Compare two tracked profiles |
 | `dot doctor` | Check files, package declarations and required tools |
-| `dot apply` | Deploy files without provisioning packages |
 | `dot packages` | List resolved packages, hiding private overrides |
-| `dot install` | Install missing tools and update existing ones without reconciling files |
 | `dot capture tern` or `dot capture omp` | Bring an app's edits back into the checkout for review |
-| `dot update` | Pull fast-forward only and rerun bootstrap, including tool upgrades |
-| `dot remote HOST` | Clone or update `~/.dotfiles` on a Linux VM over SSH and bootstrap it |
+| `dot remote HOST` | Clone or update `~/.dotfiles` on a Linux VM over SSH and sync it |
+
+Choose at most one of `--files` and `--tools`. Either works with `--pull`, `--backup` and
+`--dry-run`. A preview never pulls; it shows what the current checkout would do.
 
 Commit and push before updating another machine. Remote setup pulls from GitHub, not your
 local working tree. It does not send local credentials or private files.
@@ -76,7 +80,7 @@ common/_macos/_laptop/_travel/
 ```
 
 Missing layers are fine. Mac detection uses the internal battery and LocalHostName. Linux
-defaults to `linux/vm` and the system hostname. `./dot bootstrap --device laptop --host travel`
+defaults to `linux/vm` and the system hostname. `./dot sync --device laptop --host travel`
 saves explicit overrides in `~/.config/dot/profile`. `--target` ignores local overrides.
 
 Each layer can contain:
@@ -110,7 +114,7 @@ A child can override just `version`. Changing `via` drops installer-specific fie
 `tree: false` excludes a package without uninstalling it. Unresolved requirements fail
 before provisioning. Edit the manifest, not the generated mise config.
 
-`dot install`, `dot bootstrap` and `dot update` refresh the resolved packages, including
+`dot sync` and `dot sync --tools` refresh the resolved packages, including
 agent plugins, skills and GitHub CLI extensions. They don't run a system-wide upgrade.
 Mise upgrades only tools with no version or `latest`; change exact pins in the manifest.
 For `via: installer`, supply an argument list such as `update: [pi, update, self]` to use a
@@ -119,13 +123,13 @@ the operations without contacting package managers.
 
 ## FileBrowser Quantum
 
-Bootstrap installs Quantum via mise. It starts at login under launchd on macOS or a systemd
+`dot sync` installs Quantum via mise. It starts at login under launchd on macOS or a systemd
 user service on Linux. Fresh machines serve only `~/Public` at `http://127.0.0.1:8380`.
-Point your local Tailscale or Tailmux proxy at that loopback address. Bootstrap doesn't
+Point your local Tailscale or Tailmux proxy at that loopback address. Syncing doesn't
 publish the service, open a firewall port or change your tailnet.
 
 On macOS, launchd runs the FileBrowser executable in mise's `latest` install directory,
-not the shared mise shim. Run `dot bootstrap` after upgrading to reload the service.
+not the shared mise shim. Run `dot sync` after upgrading to reload the service.
 
 The private `~/.config/filebrowser-quantum/config.yaml` is created once. Existing shares,
 databases and authentication settings stay local. Paths in the seed are relative to home.

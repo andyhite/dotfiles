@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from lib import files, output, packages, provision
-from lib.bootstrap import remote, seed_local, update
+from lib.bootstrap import pull, remote, seed_local
 from lib.layers import detect, target_layers
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,32 +15,32 @@ def arguments(argv):
     parser = argparse.ArgumentParser(prog='dot', description='Layered dotfiles for Macs and Linux VMs')
     commands = parser.add_subparsers(dest='command', required=True, title='commands', metavar='COMMAND')
     for name, summary in {
+        'sync': 'deploy files, update tools and configure services',
         'layers': 'show active layers in precedence order',
         'packages': 'list resolved packages',
         'explain': 'show the source of a package or home path',
         'diff': 'show pending file actions or compare two tracked profiles',
         'status': 'check for missing files, broken links and copy drift',
         'doctor': 'check configuration and provisioning prerequisites',
-        'apply': 'reconcile files only',
         'capture': 'bring a changed application copy back into Git',
-        'install': 'install or update tools without applying dotfiles',
-        'bootstrap': 'deploy files, sync tools and configure services',
-        'update': 'fast-forward this checkout and bootstrap with tool upgrades',
-        'remote': 'bootstrap a Linux VM over SSH from origin',
+        'remote': 'sync a Linux VM over SSH from origin',
     }.items():
-        cmd = commands.add_parser(name, help=summary)
+        cmd = commands.add_parser(name, help=summary, description=summary, allow_abbrev=False)
         if name in ('layers', 'packages', 'explain'):
             cmd.add_argument('--target', metavar='OS/DEVICE[/HOST]', help='ignore local overrides')
         if name in ('explain', 'capture', 'remote'):
             cmd.add_argument('name')
         if name == 'diff':
             cmd.add_argument('--between', nargs=2, metavar=('FROM', 'TO'))
-        if name in ('apply', 'bootstrap'):
-            cmd.add_argument('--backup', action='store_true', help='move conflicting files aside before replacing')
-        if name == 'bootstrap':
+        if name == 'sync':
+            scope = cmd.add_mutually_exclusive_group()
+            scope.add_argument('--files', action='store_true', help='sync configuration files only')
+            scope.add_argument('--tools', action='store_true', help='install and upgrade tools only')
+            cmd.add_argument('--pull', action='store_true', help='fast-forward the checkout before syncing')
+            cmd.add_argument('--backup', action='store_true', help='back up conflicting files before replacing')
             cmd.add_argument('--host', help='save a computer name instead of detecting it')
             cmd.add_argument('--device', choices=['desktop', 'laptop', 'vm'])
-        if name in ('bootstrap', 'apply', 'capture', 'install', 'update', 'remote'):
+        if name in ('sync', 'capture', 'remote'):
             cmd.add_argument('--dry-run', action='store_true', help='preview changes without applying them')
     parser.set_defaults(host=None, device=None, target=None, backup=False, dry_run=False)
     return parser.parse_args(argv)
@@ -124,13 +124,10 @@ def inspect(args, root, home, layers):
 
 def run(args, root, home):
     cmd = args.command
-    if cmd in ('remote', 'update'):
-        output.title(cmd, dry=args.dry_run)
     if cmd == 'remote':
+        output.title(cmd, dry=args.dry_run)
         remote(args.name, args.dry_run)
         return 0
-    if cmd == 'update':
-        update(root, args.dry_run)
     if cmd == 'diff' and args.between:
         compare(root, home, args.between)
         return 0
@@ -139,8 +136,11 @@ def run(args, root, home):
     if not args.target:
         layers.append(home / '.config/dot')
     os_name = target.partition('/')[0]
-    if cmd != 'update' and (cmd not in ('packages', 'layers') or sys.stdout.isatty()):
-        output.title(cmd, target, args.dry_run)
+    if cmd not in ('packages', 'layers') or sys.stdout.isatty():
+        label = cmd
+        if cmd == 'sync':
+            label += ' --files' if args.files else ' --tools' if args.tools else ''
+        output.title(label, target, args.dry_run)
     if cmd == 'layers':
         for index, layer in enumerate(layers):
             path = '~/.config/dot (local)' if layer == home / '.config/dot' else str(layer.relative_to(root))
@@ -152,10 +152,11 @@ def run(args, root, home):
     if cmd in ('packages', 'explain'):
         inspect(args, root, home, layers)
         return 0
-    if cmd in ('doctor', 'install', 'bootstrap', 'update'):
+    if cmd == 'doctor' or (cmd == 'sync' and not args.files):
         resolved = packages.resolve(layers)
-    if cmd == 'install':
-        return report(provision.install(root, home, os_name, resolved, args.dry_run), args.dry_run)
+    if cmd == 'sync' and args.tools:
+        failures = provision.install(root, home, os_name, resolved, args.dry_run, backup=args.backup)
+        return report(failures, args.dry_run)
     entries = files.plan(root, home, layers)
     if cmd == 'capture':
         files.capture(home, entries, args.name, args.dry_run)
@@ -177,7 +178,7 @@ def run(args, root, home):
     if not files.reconcile(home, entries, apply=True, dry_run=args.dry_run, backup=args.backup):
         output.error('Resolve conflicts before continuing. Use --backup to save originals before replacing.')
         return 1
-    if cmd != 'apply':
+    if not args.files:
         failures = provision.install(root, home, os_name, resolved, args.dry_run, backup=args.backup)
         if not failures:
             failures = provision.finish(root, home, os_name, resolved, args.dry_run)
@@ -196,7 +197,11 @@ def report(failures, dry):
 
 def main():
     try:
-        return run(arguments(sys.argv[1:]), ROOT, Path.home())
+        argv = sys.argv[1:]
+        args = arguments(argv)
+        if args.command == 'sync' and args.pull:
+            pull(ROOT, args.dry_run, [arg for arg in argv if arg != '--pull'])
+        return run(args, ROOT, Path.home())
     except subprocess.CalledProcessError as error:
         # Installer arguments can contain a private package URL.
         output.error(f'subprocess failed (exit {error.returncode})')

@@ -300,7 +300,7 @@ def capture(home: Path, entries: dict[str, Entry], name: str, dry_run: bool = Fa
         output.row("ok", "unchanged", f"~/{key}")
         return key
     if _load(home).get(key) != _sha(src):
-        raise ValueError(f"cannot capture {key}: repo source changed since last apply; reconcile first")
+        raise ValueError(f"cannot capture {key}: repo source changed since last sync; reconcile first")
     output.row("change", "capture", f"~/{key}")
     if not dry_run:
         _write(e.source, data, e.source.stat().st_mode & 0o777)

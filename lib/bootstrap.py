@@ -47,18 +47,18 @@ def seed_local(home, device, host, dry_run):
                            for rule in rules))
 
 
-def update(root, dry_run):
-    output.row('info', 'Git', 'pull --ff-only')
+def pull(root, dry_run, remaining):
+    output.row('info', 'Git', 'would pull --ff-only; preview uses current checkout' if dry_run else 'pull --ff-only')
     if not dry_run:
         subprocess.run(['git', 'pull', '--ff-only'], cwd=root, check=True)
-        # Use the newly pulled installer, not modules already imported by this process.
-        os.execv(root / 'dot', ['dot', 'bootstrap'])
+        # Restart with the pulled code and original scope, without pulling again.
+        os.execv(root / 'dot', ['dot', *remaining])
 
 
 def remote(host, dry_run):
     if not re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_.@-]*', host):
         raise ValueError('expected an SSH host alias or user@host')
-    output.row('info', host, 'bootstrap from origin in ~/.dotfiles')
+    output.row('info', host, 'sync from origin in ~/.dotfiles')
     if dry_run:
         return
     # Fixed remote script: never interpolate hostnames, local overrides or credentials.
@@ -75,4 +75,4 @@ else
     git -C "$HOME/.dotfiles" pull --ff-only
 fi
 cd "$HOME/.dotfiles"
-exec ./dot bootstrap'''], check=True)
+exec ./dot sync'''], check=True)

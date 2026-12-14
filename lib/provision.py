@@ -174,7 +174,7 @@ def sync_mise_config(ctx: Ctx, packages, *, backup_unmanaged=False) -> bool:
         elif backup_unmanaged:
             backup = True
         else:
-            ctx.say("fail", "mise config", "unmanaged file left alone; review dot bootstrap --backup --dry-run")
+            ctx.say("fail", "mise config", "unmanaged file left alone; review dot sync --tools --backup --dry-run")
             ctx.fails.append("mise config")
             return False
     if ctx.dry:

@@ -50,10 +50,9 @@ fix-md:
 [doc("Every check fast enough to run on every commit")]
 check: dot-check leakguard gitleaks
 
-# Real ./dot into a throwaway HOME: nothing touches the live home and ./dot
-# apply installs no packages. uv's cache and Python dir are pinned to the real
-# ones first so the temp HOME doesn't trigger a fresh download.
-[doc("Apply ./dot twice into a temporary HOME, then status and target shapes")]
+# Files only: never upgrade tools or start services in a smoke test.
+# Pin uv's cache and Python dir before switching HOME to avoid a fresh download.
+[doc("Sync files twice into a temporary HOME, then check status and target shapes")]
 smoke:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -63,8 +62,8 @@ smoke:
     h="$(mktemp -d)"
     trap 'rm -rf "$h"' EXIT
     export HOME="$h"
-    ./dot apply
-    ./dot apply
+    ./dot sync --files
+    ./dot sync --files
     ./dot status
 
     link() { test -L "$h/$1" || { echo "fail  $1 is not a symlink" >&2; exit 1; }; }
@@ -108,12 +107,8 @@ smoke:
       absent .dstack
       absent .config/zed
     fi
-    echo "ok  idempotent apply, status clean, target shapes correct"
+    echo "ok  idempotent sync, status clean, target shapes correct"
 
-[doc("Apply this repo's dotfiles onto the real machine (files only)")]
-apply:
-    ./dot apply
-
-[doc("Bootstrap a Linux VM over SSH from origin")]
+[doc("Sync a Linux VM over SSH from origin")]
 remote host:
     ./dot remote {{quote(host)}}
