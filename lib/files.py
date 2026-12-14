@@ -18,8 +18,8 @@ HOME_TOKEN = b"{{ home }}"
 STATE = Path(".local/state/dot")
 TAILSCALE_KEY = ".local/bin/tailscale"
 TAILSCALE_APP = Path("/Applications/Tailscale.app")  # ponytail: fixed path, add lookup if installed elsewhere
-PRIVATE_KEYS = {".omp/agent/config.yml"}  # always 0600, never linked
-PRIVATE_TOPS = {".omp", "Library"}  # new top-level dirs created 0700
+PRIVATE_KEYS = {".omp/agent/config.yml", ".omp/agent/mcp.json"}  # always 0600, never linked
+PRIVATE_TOPS = {".omp", ".ssh", "Library"}  # new top-level dirs created 0700
 ALIASES = {
     "tern": "Library/Application Support/Tern/settings.json",
     "omp": ".omp/agent/config.yml",

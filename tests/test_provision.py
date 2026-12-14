@@ -138,19 +138,40 @@ class Steps(unittest.TestCase):
             for path in (plist, binary):
                 path.parent.mkdir(parents=True)
                 path.touch()
-            ctx.state_set("launchagent.sha256", "previous")
-            p._launchagent(ctx)
+            stamp = "com.andyhite.things-mcp.sha256"
+            ctx.state_set(stamp, "previous")
+            p._launchagent(ctx, "things-mcp", binary)
             self.assertTrue(ctx.fails)
-            self.assertEqual(ctx.state_get("launchagent.sha256"), "previous")
+            self.assertEqual(ctx.state_get(stamp), "previous")
             self.assertFalse(any(cmd[1] == "bootstrap" for cmd in runner.calls))
 
             runner.responses.clear()
             ctx.fails.clear()
-            p._launchagent(ctx)
-            self.assertEqual(ctx.state_get("launchagent.sha256"), p._file_hash(plist))
+            p._launchagent(ctx, "things-mcp", binary)
+            self.assertEqual(ctx.state_get(stamp), p._file_hash(plist))
             runner.calls.clear()
-            p._launchagent(ctx)
+            p._launchagent(ctx, "things-mcp", binary)
             self.assertEqual([cmd[1] for cmd in runner.calls], ["print"])
+
+    def test_filebrowser_only_restarts_on_unit_changes(self):
+        with tempfile.TemporaryDirectory() as t:
+            runner = Fake()
+            ctx = make(t, runner, which=lambda name: "/usr/bin/" + name)
+            unit = ctx.home / ".config/systemd/user/filebrowser-quantum.service"
+            binary = ctx.home / ".local/share/mise/shims/filebrowser-quantum"
+            for path in (unit, binary):
+                path.parent.mkdir(parents=True)
+                path.touch()
+            for contents, action in [("first", "restart"), ("first", "start"), ("second", "restart")]:
+                unit.write_text(contents)
+                p._filebrowser(ctx)
+                self.assertEqual(runner.calls[-1], ["systemctl", "--user", action, unit.name])
+            self.assertTrue((ctx.home / "Public").is_dir())
+            runner.responses[("systemctl", "--user", "show")] = (1, "")
+            runner.calls.clear()
+            p._filebrowser(ctx)
+            self.assertEqual(len(runner.calls), 1)
+            self.assertFalse(ctx.fails)
 
     def test_finish_nvchad_skips_when_hash_recorded(self):
         with tempfile.TemporaryDirectory() as t:

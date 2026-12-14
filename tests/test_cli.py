@@ -1,10 +1,13 @@
 import io
+import json
 import plistlib
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+
+import yaml
 
 from lib import files, packages
 from lib.bootstrap import seed_local
@@ -47,9 +50,25 @@ class Profiles(unittest.TestCase):
                 self.assertTrue(files.reconcile(home, entries))
                 self.assertEqual(private.read_text(), 'private change')
                 mac = target.startswith('macos/')
+                self.assertEqual((home / '.ssh').stat().st_mode & 0o777, 0o700)
+                self.assertEqual((home / '.ssh/config.local').stat().st_mode & 0o777, 0o600)
+                self.assertTrue((home / '.local/bin/runpod-ssh-proxy').stat().st_mode & 0o100)
+                mcp = home / '.omp/agent/mcp.json'
+                self.assertEqual(mcp.exists(), mac)
+                fb = home / '.config/filebrowser-quantum/config.yaml'
+                settings = yaml.safe_load(fb.read_text())
+                self.assertEqual(settings['http'], {'listen': '127.0.0.1', 'port': 8380})
+                self.assertEqual([s['path'] for s in settings['server']['sources']], ['Public'])
+                self.assertTrue(settings['auth']['methods']['password']['enabled'])
+                self.assertEqual((home / '.config/systemd/user/filebrowser-quantum.service').exists(), not mac)
                 self.assertEqual((home / 'Library').exists(), mac)
                 self.assertEqual((home / '.dstack/server/config.yml').exists(), mac)
                 if mac:
+                    self.assertEqual(set(json.loads(mcp.read_text())['mcpServers']), {'things', 'runpod'})
+                    fb_agent = home / 'Library/LaunchAgents/com.andyhite.filebrowser-quantum.plist'
+                    agent = plistlib.loads(fb_agent.read_bytes())
+                    self.assertEqual(agent['ProgramArguments'][-1], str(fb))
+                    self.assertEqual(agent['WorkingDirectory'], str(home))
                     plist = home / 'Library/LaunchAgents/com.andyhite.things-mcp.plist'
                     config = plistlib.loads(plist.read_bytes())
                     self.assertIn(str(home / '.local/bin/things-mcp'), config['ProgramArguments'])

@@ -514,13 +514,15 @@ def install(root, home, os_name, packages, dry_run=False, *, backup=False, runne
     return ctx.fails
 
 
-def finish(root, home, os_name, dry_run=False, *, runner=None, which=None) -> list[str]:
-    """Hooks that need deployed files: LaunchAgent (macOS), NvChad, repo hooks."""
+def finish(root, home, os_name, packages, dry_run=False, *, runner=None, which=None) -> list[str]:
+    """Start configured user services and set up NvChad and repository hooks."""
     _validate(os_name)
     ctx = _ctx(root, home, os_name, dry_run, runner, which)
     output.section("Integrations")
-    if os_name == "macos":
-        _launchagent(ctx)
+    if os_name == "macos" and "things-mcp" in packages:
+        _launchagent(ctx, "things-mcp", ctx.home / ".local/bin/things-mcp")
+    if "filebrowser-quantum" in packages:
+        _filebrowser(ctx)
     _nvchad(ctx)
     _repo_hooks(ctx)
     return ctx.fails
@@ -533,12 +535,13 @@ def _file_hash(p: Path):
         return None
 
 
-def _launchagent(ctx):
-    label = "com.andyhite.things-mcp"
+def _launchagent(ctx, name, binary):
+    label = f"com.andyhite.{name}"
+    stamp = f"{label}.sha256"
     plist = ctx.home / "Library/LaunchAgents" / f"{label}.plist"
     if not plist.exists():
         return ctx.say("skip", label, "plist not deployed")
-    if not (ctx.home / ".local/bin/things-mcp").exists():
+    if not binary.is_file() and not ctx.dry:
         return ctx.say("warn", label, "binary not installed; not loading")
     if ctx.dry:
         return ctx.say("skip", label, "would check and (re)load")
@@ -546,14 +549,51 @@ def _launchagent(ctx):
     h = _file_hash(plist)
     service = f"{domain}/{label}"
     if ctx.probe(["launchctl", "print", service])[0] == 0:
-        if ctx.state_get("launchagent.sha256") == h:
+        if ctx.state_get(stamp) == h:
             return ctx.say("ok", label, "loaded")
         # Without --wait, launchd still owns the label when bootstrap runs (exit 5).
         if not ctx.sh(["launchctl", "bootout", "--wait", service], f"{label} unload"):
             return
     if ctx.sh(["launchctl", "bootstrap", domain, str(plist)], f"{label} load"):
-        ctx.state_set("launchagent.sha256", h)
+        ctx.state_set(stamp, h)
         ctx.say("ok", label, "loaded")
+
+
+def _filebrowser(ctx):
+    name = "filebrowser-quantum"
+    binary = ctx.home / ".local/share/mise/shims" / name
+    if ctx.dry:
+        manager = "launchd" if ctx.os_name == "macos" else "systemd --user"
+        return ctx.say("skip", name, f"would check {manager} service")
+    if not binary.is_file():
+        ctx.fails.append(name)
+        return ctx.say("fail", name, "mise shim missing; run mise reshim")
+    # Don't follow a pre-existing link to a wider share on a fresh VM.
+    public = ctx.home / "Public"
+    if public.is_symlink():
+        raise ValueError("refusing to serve a symlinked ~/Public")
+    public.mkdir(mode=0o700, exist_ok=True)
+    if ctx.os_name == "macos":
+        return _launchagent(ctx, name, binary)
+
+    ctl = ["systemctl", "--user"]
+    if not ctx.which("systemctl") or ctx.probe(ctl + ["show", "--property=Version"])[0]:
+        return ctx.say("warn", name, "no systemd user session; start manually from your home directory")
+    unit = f"{name}.service"
+    digest = _file_hash(ctx.home / ".config/systemd/user" / unit)
+    if not digest:
+        ctx.fails.append(name)
+        return ctx.say("fail", name, "user unit not deployed")
+    stamp = unit + ".sha256"
+    changed = ctx.state_get(stamp) != digest
+    if changed and not ctx.sh(ctl + ["daemon-reload"], "systemd reload"):
+        return
+    if not ctx.sh(ctl + ["enable", unit], f"{name} enable"):
+        return
+    if ctx.sh(ctl + ["restart" if changed else "start", unit], f"{name} start"):
+        if changed:
+            ctx.state_set(stamp, digest)
+        ctx.say("ok", name, "user service started")
 
 
 def _nvchad(ctx):
