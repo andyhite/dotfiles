@@ -7,16 +7,36 @@
     "trail": "warp",
     "pulse": "ripple"
   },
-  "contrast": "Always",
   "layout": "Studio",
   "font_family": "GeistMono Nerd Font",
   "ui_font": "Geist",
   "code_font": "GeistMono Nerd Font",
   "tabs": "Vertical",
   "pane_headers": "Always",
-  "status_bar": true,
+  "widgets": [
+    {
+      "id": "cwd"
+    },
+    {
+      "id": "git"
+    },
+    {
+      "id": "run"
+    },
+    {
+      "id": "spacer"
+    },
+    {
+      "id": "lines"
+    },
+    {
+      "id": "size"
+    },
+    {
+      "id": "status"
+    }
+  ],
   "material": "Glass",
-  "expand_thoughts": true,
   "prompt_style": "tern",
   "prompt_parts": {
     "frame": "rounded",
@@ -38,12 +58,7 @@
         "node_version",
         "rust_version",
         "swift_version",
-        "virtualenv",
-        "ram",
-        "swap",
-        "disk_usage",
-        "load",
-        "todo"
+        "virtualenv"
       ]
     }
   },
@@ -56,11 +71,15 @@
   "carly": {
     "model": "@default"
   },
+  "agents": {
+    "notify_turn_finished": true
+  },
   "keybinds": {
     "ctrl+cmd+enter": "zoom",
     "shift+cmd+[": "previous_tab_across_sessions",
     "shift+cmd+]": "next_tab_across_sessions",
     "shift+cmd+enter": []
   },
-  "global_hotkey": "ctrl+enter"
+  "global_hotkey": "ctrl+enter",
+  "contrast": "Always"
 }
